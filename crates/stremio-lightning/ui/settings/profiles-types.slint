@@ -1,4 +1,5 @@
 // Shared Manage Profiles data structs and Slint global (ADR 0003).
+import { SelectInputData } from "../multiselect-menu.slint";
 
 export struct AvatarOption {
     id: string,
@@ -42,6 +43,20 @@ export global ProfilesUi {
     in-out property <bool> avatars-expanded: true;
     in-out property <bool> delete-confirm: false;
 
+    in-out property <bool> pin-editing: false;
+    in-out property <string> draft-pin: "";
+    in-out property <string> draft-confirm-pin: "";
+    in-out property <string> pin-error: "";
+    in-out property <SelectInputData> lock-timeout;
+
+    in-out property <bool> pin-modal-open: false;
+    in-out property <string> pin-modal-target-id: "";
+    in-out property <string> pin-modal-name: "";
+    in-out property <bool> pin-modal-has-avatar: false;
+    in-out property <image> pin-modal-avatar;
+    in-out property <string> pin-modal-input: "";
+    in-out property <string> pin-modal-error: "";
+
     callback select-profile(string);
     callback start-add();
     callback create-profile(string) -> bool;
@@ -51,4 +66,9 @@ export global ProfilesUi {
     callback select-svg-avatar(string);
     callback select-stremio-avatar(int);
     callback pick-local-avatar();
+    callback save-pin(string, string, string) -> bool;
+    callback remove-pin(string);
+    callback select-lock-timeout(int);
+    callback submit-pin-unlock(string);
+    callback cancel-pin-unlock();
 }

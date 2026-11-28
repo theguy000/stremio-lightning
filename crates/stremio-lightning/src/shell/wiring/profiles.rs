@@ -10,30 +10,22 @@ use crate::plumbing::local_settings::new_uuid;
 use crate::plumbing::profile_store::LocalProfileAvatar;
 use crate::plumbing::{file_dialog, profile_avatars as avatar_io};
 use crate::screens::settings::{profile_avatars, profiles};
-use crate::shell::view::profile_svg::{avatar_key, evict_local_avatar_cache, resolve_avatar};
+use crate::shell::view::profile_svg::{
+    avatar_key, evict_local_avatar_cache, parse_avatar_key, resolve_avatar,
+};
 use crate::{MainWindow, ProfilesUi};
 
-fn parse_avatar_key(key: &str) -> LocalProfileAvatar {
-    if let Some(id) = key.strip_prefix("svg:") {
-        if profile_avatars::is_valid_svg_id(id) {
-            return LocalProfileAvatar::ClassicSvg(id.to_owned());
-        }
-    } else if let Some(raw) = key.strip_prefix("stremio:") {
-        if let Ok(idx) = raw.parse::<u8>() {
-            if idx < profile_avatars::STREMIO_AVATAR_COUNT {
-                return LocalProfileAvatar::Stremio(idx);
-            }
-        }
-    } else if let Some(file) = key.strip_prefix("local:") {
-        if !file.is_empty() {
-            return LocalProfileAvatar::LocalFile(file.to_owned());
-        }
-    }
-    LocalProfileAvatar::default()
+fn clear_profile_form_flags(ui: &ProfilesUi<'_>, add_mode: bool) {
+    ui.set_add_mode(add_mode);
+    ui.set_delete_confirm(false);
+    ui.set_pin_editing(false);
+    ui.set_draft_pin("".into());
+    ui.set_draft_confirm_pin("".into());
+    ui.set_pin_error("".into());
 }
 
 impl Wiring {
-    fn profile_scope(&self) -> (String, String) {
+    pub(super) fn profile_scope(&self) -> (String, String) {
         let view = self.app.settings().view();
         (
             view.profiles.account_key.clone(),
@@ -57,8 +49,7 @@ impl Wiring {
             return;
         };
         let ui = window.global::<ProfilesUi>();
-        ui.set_add_mode(false);
-        ui.set_delete_confirm(false);
+        clear_profile_form_flags(&ui, false);
         ui.set_selected_id(p.id.clone().into());
         ui.set_draft_name(p.name.clone().into());
         ui.set_selected_is_primary(p.is_primary);
@@ -75,8 +66,7 @@ impl Wiring {
             return;
         }
         let ui = window.global::<ProfilesUi>();
-        ui.set_add_mode(true);
-        ui.set_delete_confirm(false);
+        clear_profile_form_flags(&ui, true);
         ui.set_draft_name("".into());
         ui.set_selected_is_primary(false);
         ui.set_selected_is_active(false);
@@ -86,11 +76,28 @@ impl Wiring {
 
     pub(super) fn create_profile(&self, raw_name: String) -> bool {
         let (acct, def_name) = self.profile_scope();
-        let avatar = self
+        let (avatar, draft_pin, draft_confirm) = self
             .window
             .upgrade()
-            .map(|w| parse_avatar_key(w.global::<ProfilesUi>().get_selected_avatar_key().as_str()))
+            .map(|w| {
+                let ui = w.global::<ProfilesUi>();
+                (
+                    parse_avatar_key(ui.get_selected_avatar_key().as_str()),
+                    ui.get_draft_pin().to_string(),
+                    ui.get_draft_confirm_pin().to_string(),
+                )
+            })
             .unwrap_or_default();
+        let pin_hash =
+            match super::profiles_pin::optional_draft_pin_hash(&draft_pin, &draft_confirm) {
+                Ok(h) => h,
+                Err(msg) => {
+                    if let Some(w) = self.window.upgrade() {
+                        w.global::<ProfilesUi>().set_pin_error(msg.into());
+                    }
+                    return false;
+                }
+            };
         let new_id = new_uuid().unwrap_or_default();
         let created_id = {
             let mut extras = self.app.local_extras();
@@ -101,7 +108,7 @@ impl Wiring {
                 new_id,
                 &raw_name,
                 avatar,
-                None,
+                pin_hash,
             ) {
                 Ok(id) => {
                     extras.save(self.app.data_dir());
@@ -140,6 +147,10 @@ impl Wiring {
     }
 
     pub(super) fn switch_profile(&self, id: String) {
+        self.request_profile_switch(id);
+    }
+
+    pub(super) fn activate_profile_now(&self, id: String) {
         let (acct, def_name) = self.profile_scope();
         {
             let mut extras = self.app.local_extras();

@@ -2,6 +2,7 @@
 import { Theme } from "../theme.slint";
 import { SettingsGroup, SettingsPageHeader, SettingsRow, SettingsRowButton } from "primitives.slint";
 import { ProfileAvatarPicker } from "profiles-avatars.slint";
+import { ProfileSecurityGroup } from "profiles-security.slint";
 import { ProfileStrip } from "profiles-strip.slint";
 import { ProfilesUi } from "profiles-types.slint";
 
@@ -128,6 +129,10 @@ export component ManageProfilesPage inherits VerticalLayout {
                 }
             }
         }
+    }
+
+    ProfileSecurityGroup {
+        rem-size: root.rem-size;
     }
 
     if ProfilesUi.add-mode: HorizontalLayout {

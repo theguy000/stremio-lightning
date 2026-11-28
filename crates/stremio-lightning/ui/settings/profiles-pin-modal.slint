@@ -1,0 +1,135 @@
+// PIN unlock modal shown when switching to a locked local profile.
+import { Theme } from "../theme.slint";
+import { SettingsRowButton } from "primitives.slint";
+import { ProfilesUi } from "profiles-types.slint";
+
+export component ProfilePinModal inherits Rectangle {
+    in property <length> rem-size: 14px;
+
+    background: #00000080;
+
+    TouchArea {
+        clicked => { ProfilesUi.cancel-pin-unlock(); }
+    }
+
+    Rectangle {
+        width: Math.min(parent.width * 0.85, 26 * root.rem-size);
+        height: content.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 1.25 * root.rem-size;
+        background: Theme.modal-background;
+        drop-shadow-blur: 18px;
+        drop-shadow-color: #7b5bf55e;
+
+        TouchArea {}
+
+        content := VerticalLayout {
+            padding: 2 * root.rem-size;
+            spacing: 1 * root.rem-size;
+            alignment: start;
+
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 4.5 * root.rem-size;
+                    height: 4.5 * root.rem-size;
+                    border-radius: 2.25 * root.rem-size;
+                    border-width: 2px;
+                    border-color: Theme.accent;
+                    background: Theme.avatar;
+                    clip: true;
+
+                    if ProfilesUi.pin-modal-has-avatar: Image {
+                        width: parent.width;
+                        height: parent.height;
+                        source: ProfilesUi.pin-modal-avatar;
+                        image-fit: cover;
+                    }
+                    if !ProfilesUi.pin-modal-has-avatar: Image {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: 2.2 * root.rem-size;
+                        height: 2.2 * root.rem-size;
+                        source: @image-url("../icons/person-outline.svg");
+                        colorize: #ffffff;
+                    }
+                }
+            }
+
+            Text {
+                text: ProfilesUi.pin-modal-name;
+                font-size: 1.15 * root.rem-size;
+                font-weight: 600;
+                color: Theme.text;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+
+            Text {
+                text: "Enter 4-digit PIN";
+                font-size: 0.95 * root.rem-size;
+                color: Theme.text;
+                opacity: 0.7;
+                horizontal-alignment: center;
+            }
+
+            Rectangle {
+                height: 3.25 * root.rem-size;
+                border-radius: 0.75 * root.rem-size;
+                background: Theme.overlay;
+                border-width: 2px;
+                border-color: unlock-in.has-focus ? Theme.text : transparent;
+
+                if ProfilesUi.pin-modal-input == "": Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: "••••";
+                    font-size: 1.25 * root.rem-size;
+                    color: Theme.placeholder;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                unlock-in := TextInput {
+                    x: 1 * root.rem-size;
+                    width: parent.width - 2 * root.rem-size;
+                    height: parent.height;
+                    vertical-alignment: center;
+                    horizontal-alignment: center;
+                    single-line: true;
+                    input-type: password;
+                    font-size: 1.25 * root.rem-size;
+                    color: Theme.text;
+                    text <=> ProfilesUi.pin-modal-input;
+                    accepted => { ProfilesUi.submit-pin-unlock(self.text); }
+                }
+            }
+
+            if ProfilesUi.pin-modal-error != "": Text {
+                text: ProfilesUi.pin-modal-error;
+                font-size: 0.9 * root.rem-size;
+                color: Theme.accent-red;
+                horizontal-alignment: center;
+            }
+
+            HorizontalLayout {
+                spacing: 0.75 * root.rem-size;
+                alignment: end;
+
+                SettingsRowButton {
+                    rem-size: root.rem-size;
+                    label: "Cancel";
+                    clicked => { ProfilesUi.cancel-pin-unlock(); }
+                }
+
+                SettingsRowButton {
+                    rem-size: root.rem-size;
+                    label: "Unlock";
+                    variant: "primary";
+                    clicked => { ProfilesUi.submit-pin-unlock(ProfilesUi.pin-modal-input); }
+                }
+            }
+        }
+    }
+}

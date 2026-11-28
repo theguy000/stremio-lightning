@@ -13,6 +13,7 @@ pub mod content;
 pub mod content_filter;
 mod options;
 pub mod profile_avatars;
+pub mod profile_pin;
 pub mod profiles;
 pub mod search;
 pub mod streaming;
@@ -232,6 +233,8 @@ fn data_from_profile(profile: &Profile, extras: &LocalExtras) -> Data {
 mod content_discover_tests;
 #[cfg(test)]
 mod content_tests;
+#[cfg(test)]
+mod profile_pin_tests;
 #[cfg(test)]
 mod profiles_tests;
 #[cfg(test)]

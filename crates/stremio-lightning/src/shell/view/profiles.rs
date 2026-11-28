@@ -5,12 +5,12 @@ use std::path::Path;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use super::profile_svg::{avatar_key, resolve_avatar, svg_image};
-use super::sync::slint_image;
+use super::sync::{select_input_data, slint_image};
 use crate::plumbing::images::Images;
 use crate::screens::settings::profile_avatars::{
     stremio_avatar_url, CHARACTER_SVGS, CLASSIC_SVGS, STREMIO_AVATAR_COUNT,
 };
-use crate::screens::settings::ProfilesSettingsView;
+use crate::screens::settings::{profile_pin, ProfilesSettingsView};
 use crate::{AvatarOption, MainWindow, ProfileItem, ProfilesUi};
 
 fn build_svg_options(items: &[(&str, &str)]) -> ModelRc<AvatarOption> {
@@ -76,6 +76,9 @@ pub(super) fn apply_profiles(
     ui.set_active_profile_id(view.active_profile_id.clone().into());
     ui.set_can_add(view.can_add);
     ui.set_at_limit(view.at_limit);
+    ui.set_lock_timeout(select_input_data(&profile_pin::lock_timeout_menu(
+        view.pin_lock_timeout_ms,
+    )));
 
     if ui.get_classic_avatars().row_count() == 0 {
         ui.set_classic_avatars(build_svg_options(CLASSIC_SVGS));

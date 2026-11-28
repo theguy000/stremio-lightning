@@ -10,7 +10,7 @@ use super::sync::slint_image;
 use crate::plumbing::images::Images;
 use crate::plumbing::profile_avatars;
 use crate::plumbing::profile_store::LocalProfileAvatar;
-use crate::screens::settings::profile_avatars::stremio_avatar_url;
+use crate::screens::settings::profile_avatars::{self as screen_avatars, stremio_avatar_url};
 
 thread_local! {
     static LOCAL_CACHE: RefCell<HashMap<String, Image>> = RefCell::new(HashMap::new());
@@ -83,4 +83,23 @@ pub(crate) fn avatar_key(avatar: &LocalProfileAvatar) -> String {
         LocalProfileAvatar::Stremio(idx) => format!("stremio:{idx}"),
         LocalProfileAvatar::LocalFile(file) => format!("local:{file}"),
     }
+}
+
+pub(crate) fn parse_avatar_key(key: &str) -> LocalProfileAvatar {
+    if let Some(id) = key.strip_prefix("svg:") {
+        if screen_avatars::is_valid_svg_id(id) {
+            return LocalProfileAvatar::ClassicSvg(id.to_owned());
+        }
+    } else if let Some(raw) = key.strip_prefix("stremio:") {
+        if let Ok(idx) = raw.parse::<u8>() {
+            if idx < screen_avatars::STREMIO_AVATAR_COUNT {
+                return LocalProfileAvatar::Stremio(idx);
+            }
+        }
+    } else if let Some(file) = key.strip_prefix("local:") {
+        if !file.is_empty() {
+            return LocalProfileAvatar::LocalFile(file.to_owned());
+        }
+    }
+    LocalProfileAvatar::default()
 }

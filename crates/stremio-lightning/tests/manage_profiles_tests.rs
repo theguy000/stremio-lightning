@@ -141,6 +141,46 @@ fn manage_profiles_crud_limit_search_and_avatars_work_in_window() {
     );
     settings_ui.invoke_search_changed("".into());
 
+    // Set a 4-digit PIN on Kids: mismatch rejected, matching PIN saved, lock timeout updated.
+    assert!(!p_ui.invoke_save_pin(second_id.clone().into(), "1234".into(), "4321".into()));
+    assert_eq!(p_ui.get_pin_error().as_str(), "PINs do not match");
+    assert!(p_ui.invoke_save_pin(second_id.clone().into(), "2468".into(), "2468".into()));
+    ui_driver::pump(Duration::from_millis(60));
+    assert!(p_ui.get_selected_has_pin());
+
+    p_ui.invoke_select_lock_timeout(2);
+    ui_driver::pump(Duration::from_millis(40));
+    assert_eq!(p_ui.get_lock_timeout().title.as_str(), "10 minutes");
+
+    // Switch back to primary, then switch to PIN-locked Kids -> opens PIN unlock modal.
+    p_ui.invoke_switch_profile("primary".into());
+    ui_driver::pump(Duration::from_millis(60));
+    assert_eq!(p_ui.get_active_profile_id().as_str(), "primary");
+
+    p_ui.invoke_switch_profile(second_id.clone().into());
+    ui_driver::pump(Duration::from_millis(60));
+    assert!(p_ui.get_pin_modal_open());
+    assert_eq!(p_ui.get_pin_modal_name().as_str(), "Kids");
+    assert!(p_ui.get_pin_modal_has_avatar());
+
+    // Wrong PIN shows "Incorrect PIN" and keeps primary active.
+    p_ui.invoke_submit_pin_unlock("9999".into());
+    ui_driver::pump(Duration::from_millis(40));
+    assert!(p_ui.get_pin_modal_open());
+    assert_eq!(p_ui.get_pin_modal_error().as_str(), "Incorrect PIN");
+    assert_eq!(p_ui.get_active_profile_id().as_str(), "primary");
+
+    // Correct PIN closes modal and switches active profile to Kids.
+    p_ui.invoke_submit_pin_unlock("2468".into());
+    ui_driver::pump(Duration::from_millis(60));
+    assert!(!p_ui.get_pin_modal_open());
+    assert_eq!(p_ui.get_active_profile_id().as_str(), second_id);
+
+    // Remove PIN and then delete Kids -> active profile falls back to primary.
+    p_ui.invoke_remove_pin(second_id.clone().into());
+    ui_driver::pump(Duration::from_millis(60));
+    assert!(!p_ui.get_selected_has_pin());
+
     p_ui.invoke_delete_profile(second_id.into());
     ui_driver::pump(Duration::from_millis(60));
     assert_eq!(p_ui.get_profiles().row_count(), 5);
