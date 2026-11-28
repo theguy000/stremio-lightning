@@ -59,47 +59,18 @@ component AvatarCategoryRow inherits VerticalLayout {
         opacity: 0.75;
     }
 
-    // Row 1 (up to 8 tiles)
     HorizontalLayout {
         spacing: 0.6 * root.rem-size;
         alignment: start;
-        for opt[idx] in root.items: Rectangle {
-            visible: idx < 8;
-            width: idx < 8 ? 3.6 * root.rem-size : 0px;
-            height: idx < 8 ? 3.6 * root.rem-size : 0px;
-            if idx < 8: AvatarTile {
-                rem-size: root.rem-size;
-                option: opt;
-                selected: ProfilesUi.selected-avatar-key == opt.key;
-                clicked => {
-                    if (root.is-stremio) {
-                        ProfilesUi.select-stremio-avatar(opt.stremio-index);
-                    } else {
-                        ProfilesUi.select-svg-avatar(opt.id);
-                    }
-                }
-            }
-        }
-    }
-
-    // Row 2 (items 8..16, used by 12 Stremio avatars)
-    if root.items.length > 8: HorizontalLayout {
-        spacing: 0.6 * root.rem-size;
-        alignment: start;
-        for opt[idx] in root.items: Rectangle {
-            visible: idx >= 8;
-            width: idx >= 8 ? 3.6 * root.rem-size : 0px;
-            height: idx >= 8 ? 3.6 * root.rem-size : 0px;
-            if idx >= 8: AvatarTile {
-                rem-size: root.rem-size;
-                option: opt;
-                selected: ProfilesUi.selected-avatar-key == opt.key;
-                clicked => {
-                    if (root.is-stremio) {
-                        ProfilesUi.select-stremio-avatar(opt.stremio-index);
-                    } else {
-                        ProfilesUi.select-svg-avatar(opt.id);
-                    }
+        for opt in root.items: AvatarTile {
+            rem-size: root.rem-size;
+            option: opt;
+            selected: ProfilesUi.selected-avatar-key == opt.key;
+            clicked => {
+                if (root.is-stremio) {
+                    ProfilesUi.select-stremio-avatar(opt.stremio-index);
+                } else {
+                    ProfilesUi.select-svg-avatar(opt.id);
                 }
             }
         }
@@ -181,8 +152,19 @@ export component ProfileAvatarPicker inherits VerticalLayout {
         AvatarCategoryRow {
             rem-size: root.rem-size;
             heading: "Stremio";
-            items: ProfilesUi.stremio-avatars;
+            items: ProfilesUi.stremio-avatars-row1;
             is-stremio: true;
+        }
+
+        if ProfilesUi.stremio-avatars-row2.length > 0: HorizontalLayout {
+            spacing: 0.6 * root.rem-size;
+            alignment: start;
+            for opt in ProfilesUi.stremio-avatars-row2: AvatarTile {
+                rem-size: root.rem-size;
+                option: opt;
+                selected: ProfilesUi.selected-avatar-key == opt.key;
+                clicked => { ProfilesUi.select-stremio-avatar(opt.stremio-index); }
+            }
         }
     }
 }

@@ -1,12 +1,17 @@
 //! Settings -> Manage Profiles PIN lock, timeout, and unlock modal wiring.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
 use slint::ComponentHandle;
 
 use super::Wiring;
+use crate::plumbing::local_settings::new_uuid;
+use crate::plumbing::profile_store::LocalProfileAvatar;
+use crate::plumbing::{file_dialog, profile_avatars as avatar_io};
 use crate::screens::settings::{profile_pin, profiles};
 use crate::shell::view::profile_svg::resolve_avatar;
 use crate::{MainWindow, ProfilesUi};
@@ -209,6 +214,38 @@ impl Wiring {
             ui.set_pin_modal_input("".into());
             ui.set_pin_modal_error("Incorrect PIN".into());
         }
+    }
+
+    pub(super) fn pick_local_avatar(&self) {
+        if self.dialog_open.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let w = self.clone();
+        let _ = slint::spawn_local(async move {
+            let picked = file_dialog::pick_avatar_image().await;
+            w.dialog_open.store(false, Ordering::SeqCst);
+            let Some(picked) = picked else {
+                return;
+            };
+            let stem = new_uuid().unwrap_or_else(|| "avatar".to_owned());
+            let data_dir = w.app.data_dir().to_path_buf();
+            let picked_path = PathBuf::from(picked);
+            let (tx, rx) = futures::channel::oneshot::channel();
+            std::thread::spawn(move || {
+                let _ = tx.send(avatar_io::import_local_avatar(
+                    &data_dir,
+                    &picked_path,
+                    &stem,
+                ));
+            });
+            let res = rx
+                .await
+                .unwrap_or_else(|_| Err("Could not process selected image".to_owned()));
+            match res {
+                Ok(filename) => w.apply_avatar_choice(LocalProfileAvatar::LocalFile(filename)),
+                Err(msg) => w.say(&msg),
+            }
+        });
     }
 
     pub(super) fn cancel_pin_unlock(&self) {

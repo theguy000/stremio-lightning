@@ -1,14 +1,11 @@
 //! Settings -> Manage Profiles callbacks wired to `LocalExtras` and `ProfilesUi`.
 
-use std::path::Path;
-use std::sync::atomic::Ordering;
-
 use slint::ComponentHandle;
 
 use super::Wiring;
 use crate::plumbing::local_settings::new_uuid;
+use crate::plumbing::profile_avatars as avatar_io;
 use crate::plumbing::profile_store::LocalProfileAvatar;
-use crate::plumbing::{file_dialog, profile_avatars as avatar_io};
 use crate::screens::settings::{profile_avatars, profiles};
 use crate::shell::view::profile_svg::{
     avatar_key, evict_local_avatar_cache, parse_avatar_key, resolve_avatar,
@@ -49,6 +46,14 @@ impl Wiring {
             return;
         };
         let ui = window.global::<ProfilesUi>();
+        if ui.get_add_mode() {
+            if let LocalProfileAvatar::LocalFile(old) =
+                parse_avatar_key(ui.get_selected_avatar_key().as_str())
+            {
+                avatar_io::remove_local_avatar(self.app.data_dir(), &old);
+                evict_local_avatar_cache(&old);
+            }
+        }
         clear_profile_form_flags(&ui, false);
         ui.set_selected_id(p.id.clone().into());
         ui.set_draft_name(p.name.clone().into());
@@ -184,6 +189,7 @@ impl Wiring {
                 }
             }
         };
+        super::profiles_pin::forget_unlock(&acct, &id);
         if let Some(file) = removed_local {
             avatar_io::remove_local_avatar(self.app.data_dir(), &file);
             evict_local_avatar_cache(&file);
@@ -197,7 +203,7 @@ impl Wiring {
         self.select_profile(profiles::PRIMARY_PROFILE_ID.to_owned());
     }
 
-    fn apply_avatar_choice(&self, avatar: LocalProfileAvatar) {
+    pub(super) fn apply_avatar_choice(&self, avatar: LocalProfileAvatar) {
         let Some(window) = self.window.upgrade() else {
             return;
         };
@@ -255,25 +261,6 @@ impl Wiring {
             self.app.viewport().request_image(url);
         }
         self.apply_avatar_choice(LocalProfileAvatar::Stremio(idx));
-    }
-
-    pub(super) fn pick_local_avatar(&self) {
-        if self.dialog_open.swap(true, Ordering::SeqCst) {
-            return;
-        }
-        let w = self.clone();
-        let _ = slint::spawn_local(async move {
-            let picked = file_dialog::pick_avatar_image().await;
-            w.dialog_open.store(false, Ordering::SeqCst);
-            let Some(picked) = picked else {
-                return;
-            };
-            let stem = new_uuid().unwrap_or_else(|| "avatar".to_owned());
-            match avatar_io::import_local_avatar(w.app.data_dir(), Path::new(&picked), &stem) {
-                Ok(filename) => w.apply_avatar_choice(LocalProfileAvatar::LocalFile(filename)),
-                Err(msg) => w.say(&msg),
-            }
-        });
     }
 }
 

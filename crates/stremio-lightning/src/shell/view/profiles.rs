@@ -31,8 +31,8 @@ fn build_svg_options(items: &[(&str, &str)]) -> ModelRc<AvatarOption> {
     ModelRc::new(VecModel::from(rows))
 }
 
-fn build_stremio_options(images: &Images) -> ModelRc<AvatarOption> {
-    let rows: Vec<AvatarOption> = (0..STREMIO_AVATAR_COUNT)
+fn build_stremio_options(range: std::ops::Range<u8>, images: &Images) -> ModelRc<AvatarOption> {
+    let rows: Vec<AvatarOption> = range
         .map(|idx| {
             let url = stremio_avatar_url(idx);
             let img = slint_image(images, &url);
@@ -84,7 +84,8 @@ pub(super) fn apply_profiles(
         ui.set_classic_avatars(build_svg_options(CLASSIC_SVGS));
         ui.set_character_avatars(build_svg_options(CHARACTER_SVGS));
     }
-    ui.set_stremio_avatars(build_stremio_options(images));
+    ui.set_stremio_avatars_row1(build_stremio_options(0..8, images));
+    ui.set_stremio_avatars_row2(build_stremio_options(8..STREMIO_AVATAR_COUNT, images));
 
     if let Some(active) = view
         .profiles
@@ -97,6 +98,10 @@ pub(super) fn apply_profiles(
         ui.set_active_avatar(img.unwrap_or_default());
     }
 
+    let account_changed = ui.get_account_key().as_str() != view.account_key;
+    if account_changed {
+        ui.set_account_key(view.account_key.clone().into());
+    }
     if !ui.get_add_mode() {
         let current_sel = ui.get_selected_id().to_string();
         let chosen = view
@@ -106,7 +111,7 @@ pub(super) fn apply_profiles(
             .or_else(|| view.profiles.iter().find(|p| p.is_active))
             .or_else(|| view.profiles.first());
         if let Some(p) = chosen {
-            if current_sel != p.id {
+            if account_changed || current_sel != p.id {
                 ui.set_selected_id(p.id.clone().into());
                 ui.set_draft_name(p.name.clone().into());
             } else if ui.get_draft_name().is_empty() {

@@ -112,7 +112,10 @@ pub fn add_profile(
         return Err("You have reached your limit of 6 profiles. Delete one to add another.");
     }
     let id = if id.trim().is_empty() || acct.profiles.iter().any(|p| p.id == id) {
-        format!("profile-{}", acct.profiles.len() + 1)
+        (1usize..)
+            .map(|n| format!("profile-{n}"))
+            .find(|cand| !acct.profiles.iter().any(|p| p.id == *cand))
+            .unwrap()
     } else {
         id
     };

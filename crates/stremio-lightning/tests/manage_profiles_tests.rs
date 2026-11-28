@@ -72,7 +72,9 @@ fn manage_profiles_crud_limit_search_and_avatars_work_in_window() {
     // Avatar catalog: 8 Classics + 8 Characters + 12 Stremio official avatars.
     assert_eq!(p_ui.get_classic_avatars().row_count(), 8);
     assert_eq!(p_ui.get_character_avatars().row_count(), 8);
-    assert_eq!(p_ui.get_stremio_avatars().row_count(), 12);
+    assert_eq!(p_ui.get_stremio_avatars_row1().row_count(), 8);
+    assert_eq!(p_ui.get_stremio_avatars_row2().row_count(), 4);
+    assert_eq!(p_ui.get_lock_timeout().title.as_str(), "On restart");
     assert!(p_ui.get_active_has_avatar());
     assert!(p_ui.get_selected_has_avatar());
 
@@ -86,7 +88,13 @@ fn manage_profiles_crud_limit_search_and_avatars_work_in_window() {
         Some(picked_path.clone())
     })));
     p_ui.invoke_pick_local_avatar();
-    ui_driver::pump(Duration::from_millis(120));
+    for _ in 0..50 {
+        ui_driver::pump(Duration::from_millis(20));
+        if p_ui.get_selected_avatar_key().starts_with("local:") {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(15));
+    }
     stremio_lightning::plumbing::file_dialog::watch_file(None);
 
     let key_after = p_ui.get_selected_avatar_key().to_string();

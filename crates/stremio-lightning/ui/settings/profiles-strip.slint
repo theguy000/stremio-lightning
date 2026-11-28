@@ -8,7 +8,7 @@ component ProfileCard inherits Rectangle {
     in property <bool> selected: false;
     callback clicked();
 
-    width: 8 * root.rem-size;
+    width: 7.1 * root.rem-size;
     border-radius: 1.25 * root.rem-size;
     background: (root.selected || t.has-hover) ? Theme.overlay : transparent;
     border-width: root.selected ? 2px : 0px;
@@ -98,19 +98,24 @@ export component ProfileStrip inherits VerticalLayout {
     spacing: 0.75 * root.rem-size;
     padding-top: 1.25 * root.rem-size;
 
-    HorizontalLayout {
-        spacing: 0.5 * root.rem-size;
-        alignment: start;
+    Flickable {
+        height: strip-row.preferred-height;
+        content-width: strip-row.preferred-width;
+        content-height: strip-row.preferred-height;
 
-        for item in ProfilesUi.profiles: ProfileCard {
-            rem-size: root.rem-size;
-            profile: item;
-            selected: !ProfilesUi.add-mode && ProfilesUi.selected-id == item.id;
-            clicked => { ProfilesUi.select-profile(item.id); }
-        }
+        strip-row := HorizontalLayout {
+            spacing: 0.5 * root.rem-size;
+            alignment: start;
 
-        if ProfilesUi.can-add: Rectangle {
-            width: 8 * root.rem-size;
+            for item in ProfilesUi.profiles: ProfileCard {
+                rem-size: root.rem-size;
+                profile: item;
+                selected: !ProfilesUi.add-mode && ProfilesUi.selected-id == item.id;
+                clicked => { ProfilesUi.select-profile(item.id); }
+            }
+
+            if ProfilesUi.can-add: Rectangle {
+                width: 7.1 * root.rem-size;
             border-radius: 1.25 * root.rem-size;
             background: (ProfilesUi.add-mode || add-t.has-hover) ? Theme.overlay : transparent;
             border-width: ProfilesUi.add-mode ? 2px : 0px;
@@ -158,6 +163,7 @@ export component ProfileStrip inherits VerticalLayout {
                     overflow: elide;
                 }
             }
+        }
         }
     }
 

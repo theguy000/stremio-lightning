@@ -73,21 +73,21 @@ fn lock_timeout_options_and_expiry_rules_match_stremio() {
     assert_eq!(menu.selected, 3);
 
     let mut settings = ProfilesSettings::default();
+    assert_eq!(
+        project(&settings, "", "", false).pin_lock_timeout_ms,
+        Some(0)
+    );
     set_lock_timeout(&mut settings, "guest", "Admin", Some(300_000));
     assert_eq!(
         project(&settings, "", "", false).pin_lock_timeout_ms,
         Some(300_000)
     );
 
-    // Unlocked profile never prompts.
     assert!(!requires_pin_unlock(false, Some(0), None));
-    // Locked profile with no unlock timestamp always prompts.
     assert!(requires_pin_unlock(true, Some(0), None));
     assert!(requires_pin_unlock(true, None, None));
-    // "On restart" and "Never" stay unlocked once unlocked in this session.
     assert!(!requires_pin_unlock(true, Some(0), Some(999_999)));
     assert!(!requires_pin_unlock(true, None, Some(999_999)));
-    // Timed lock prompts only once elapsed >= timeout.
     assert!(!requires_pin_unlock(true, Some(300_000), Some(299_999)));
     assert!(requires_pin_unlock(true, Some(300_000), Some(300_000)));
 }

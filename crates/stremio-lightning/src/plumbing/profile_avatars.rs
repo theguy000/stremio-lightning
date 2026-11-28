@@ -13,6 +13,7 @@ pub fn avatars_dir(data_dir: &Path) -> PathBuf {
 
 fn safe_filename(name: &str) -> bool {
     !name.is_empty()
+        && !name.starts_with('.')
         && !name.contains('/')
         && !name.contains('\\')
         && !name.contains("..")
@@ -31,7 +32,17 @@ pub fn import_local_avatar(data_dir: &Path, source: &Path, stem: &str) -> Result
     if meta.len() == 0 || meta.len() > MAX_LOCAL_AVATAR_BYTES {
         return Err("Avatar image must be smaller than 10 MB".to_owned());
     }
-    let decoded = image::open(source)
+    let mut reader = image::ImageReader::open(source)
+        .map_err(|_| "Could not read selected image".to_owned())?
+        .with_guessed_format()
+        .map_err(|_| "Unsupported or corrupt image (use PNG, JPEG, or WebP)".to_owned())?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(8192);
+    limits.max_image_height = Some(8192);
+    limits.max_alloc = Some(128 * 1024 * 1024);
+    reader.limits(limits);
+    let decoded = reader
+        .decode()
         .map_err(|_| "Unsupported or corrupt image (use PNG, JPEG, or WebP)".to_owned())?;
     let rgba = decoded.to_rgba8();
     let (w, h) = rgba.dimensions();
@@ -102,6 +113,8 @@ mod tests {
         assert_eq!(pixels.len(), (w * h * 4) as usize);
 
         assert!(load_local_avatar(&dir, "../escape.png").is_none());
+        assert!(load_local_avatar(&dir, ".").is_none());
+        assert!(load_local_avatar(&dir, ".hidden.png").is_none());
         remove_local_avatar(&dir, &name);
         assert!(load_local_avatar(&dir, &name).is_none());
 

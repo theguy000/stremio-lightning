@@ -42,7 +42,7 @@ impl Default for LocalProfile {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AccountProfiles {
     pub profiles: Vec<LocalProfile>,
@@ -50,6 +50,16 @@ pub struct AccountProfiles {
     /// `Some(0)` = On restart, `Some(ms)` = elapsed duration, `None` = Never.
     #[serde(default = "default_lock_timeout")]
     pub pin_lock_timeout_ms: Option<u64>,
+}
+
+impl Default for AccountProfiles {
+    fn default() -> Self {
+        Self {
+            profiles: Vec::new(),
+            active_profile_id: String::new(),
+            pin_lock_timeout_ms: default_lock_timeout(),
+        }
+    }
 }
 
 fn default_lock_timeout() -> Option<u64> {
