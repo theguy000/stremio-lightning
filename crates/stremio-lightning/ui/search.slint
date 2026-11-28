@@ -12,6 +12,7 @@ export global SearchUi {
     in-out property <bool> has-catalogs: true;
     in-out property <[CatalogRow]> rows: [];
     in-out property <bool> popup-open: false;
+    in-out property <int> blur-search-seq: 0;
     in-out property <[string]> history: [];
     in-out property <[string]> suggestions: [];
     callback query-changed(string);
@@ -86,6 +87,10 @@ export component SearchContent inherits Rectangle {
     }
 
     background: ClassStyles.background-or(ClassStyles.search, transparent);
+
+    TouchArea {
+        clicked => { SearchUi.dismiss-popup(); }
+    }
 
     if SearchUi.submitted-query == "": Rectangle {
         width: parent.width;

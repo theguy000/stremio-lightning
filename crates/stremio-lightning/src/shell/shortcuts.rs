@@ -127,7 +127,9 @@ pub(crate) fn any_modal_open(window: &MainWindow) -> bool {
 
 pub(crate) fn close_top_modal(window: &MainWindow) -> bool {
     if search_popup_visible(window) {
-        window.global::<SearchUi>().set_popup_open(false);
+        let ui = window.global::<SearchUi>();
+        ui.set_popup_open(false);
+        ui.set_blur_search_seq(ui.get_blur_search_seq().wrapping_add(1));
         return true;
     }
     let modals = window.global::<ShellModalsUi>();

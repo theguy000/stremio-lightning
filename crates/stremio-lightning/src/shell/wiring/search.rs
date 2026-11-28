@@ -109,7 +109,9 @@ pub(super) fn wire(window: &MainWindow, wiring: &Wiring) {
         let weak = window.as_weak();
         ui.on_dismiss_popup(move || {
             if let Some(window) = weak.upgrade() {
-                window.global::<SearchUi>().set_popup_open(false);
+                let ui = window.global::<SearchUi>();
+                ui.set_popup_open(false);
+                ui.set_blur_search_seq(ui.get_blur_search_seq().wrapping_add(1));
             }
         });
     }
@@ -166,6 +168,7 @@ fn run_search(weak: &slint::Weak<MainWindow>, wiring: &Wiring, raw: &str) {
             ui.set_query(trimmed.into());
         }
         ui.set_popup_open(false);
+        ui.set_blur_search_seq(ui.get_blur_search_seq().wrapping_add(1));
         window.set_details_open(false);
         window.set_search_scroll(0.0);
         window.set_section(Section::Search);

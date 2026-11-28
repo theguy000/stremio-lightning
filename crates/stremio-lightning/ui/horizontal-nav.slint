@@ -9,7 +9,6 @@ component SearchBar inherits Rectangle {
     in property <length> rem-size: 14px;
     in-out property <string> query;
     in property <bool> active: false;
-    in property <bool> popup-open: false;
     callback query-changed(string);
     callback submit(string);
     callback clear-query();
@@ -19,6 +18,9 @@ component SearchBar inherits Rectangle {
     height: 46 * root.px;
     public function focus-search() {
         search-input.focus();
+    }
+    public function blur-search() {
+        search-input.clear-focus();
     }
 
     search-bar-container := Rectangle {
@@ -140,7 +142,6 @@ export component HorizontalNavBar inherits Rectangle {
     in property <length> rem-size: 14px;
     in property <bool> show-search: true;
     in property <bool> search-active: false;
-    in property <bool> search-popup-open: false;
     in-out property <string> search-query;
     in property <bool> show-back: false;
     in property <bool> bare: false;
@@ -155,10 +156,14 @@ export component HorizontalNavBar inherits Rectangle {
     callback search-clear();
     callback search-focus();
     in property <int> focus-search-seq: 0;
+    in property <int> blur-search-seq: 0;
     changed focus-search-seq => {
         if (root.show-search) {
             search-bar.focus-search();
         }
+    }
+    changed blur-search-seq => {
+        search-bar.blur-search();
     }
 
     property <length> px: root.rem-size / 14;
@@ -219,7 +224,6 @@ export component HorizontalNavBar inherits Rectangle {
             rem-size: root.rem-size;
             query <=> root.search-query;
             active: root.search-active;
-            popup-open: root.search-popup-open;
             x: 6 * root.rem-size + (root.width - root.rem-size - 9.5 * root.rem-size - 6 * root.rem-size - self.width) / 2;
             y: 16 * root.px;
             query-changed(text) => { root.search-changed(text); }
