@@ -56,6 +56,15 @@ pub fn fallback_request_if_hidden(
     model: &AppModel,
     content: &ContentSettings,
 ) -> Option<ResourceRequest> {
+    let is_search_extra = model.discover.selected.as_ref().is_some_and(|s| {
+        s.request
+            .path
+            .get_extra_first_value(stremio_core::constants::SEARCH_EXTRA_NAME)
+            .is_some()
+    });
+    if is_search_extra {
+        return None;
+    }
     let catalogs = &model.discover.selectable.catalogs;
     let selected_hidden = model.discover.selected.as_ref().is_some_and(|s| {
         content

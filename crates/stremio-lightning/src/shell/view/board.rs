@@ -203,6 +203,9 @@ fn sync_board_rows(window: &MainWindow, rows: &[board::Row], images: &Images) {
                     title: row.title.clone().into(),
                     shape: row.shape.into(),
                     menu: row.menu,
+                    loading: false,
+                    error: slint::SharedString::default(),
+                    can_see_all: true,
                     cards,
                 }
             })

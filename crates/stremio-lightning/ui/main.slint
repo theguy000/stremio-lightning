@@ -15,6 +15,7 @@ import { LanguageOption, PlayerScreen, PlayerUi, PlayerEpisode, PlayerOption, Pl
 import { VideoRow } from "videos-list.slint";
 import { ClassStyle, ClassStyles } from "class-styles.slint";
 import { AuthUi, IntroContent } from "intro.slint";
+import { SearchContent, SearchUi } from "search.slint";
 import { ShellModals, ShellModalsUi } from "shell-modals.slint";
 
 export {
@@ -23,7 +24,7 @@ export {
     DetailsUi, DiscoverUi, LanguageOption, LibraryCard, LibrarySort, LibraryUi, LinkGroup,
     ModCardData, ModsNavItem, ModsUi, ModsViewData,
     PlayerEpisode, PlayerOption, PlayerTrack, PlayerUi, PosterData, PreviewData,
-    Section, SelectInputData, SelectOption,
+    SearchUi, Section, SelectInputData, SelectOption,
     ContentOrganizeRow, ServerUrlRow, SettingsSearchHit, SettingsUi, SettingsViewData,
     SpotlightCardRow3, SpotlightCatalogCardData, SpotlightCatalogGroup, SpotlightPickChip,
     StreamPresetRow, ShellModalsUi, SpotlightSlide, SkipMark, SkipRow, StreamData, Theme, VideoRow,
@@ -54,6 +55,7 @@ export component MainWindow inherits Window {
     in-out property <length> library-scroll: 0px;
     in-out property <length> addons-scroll: 0px;
     in-out property <length> settings-scroll: 0px;
+    in-out property <length> search-scroll: 0px;
 
     callback open-item(string, string, string);
     callback section-changed();
@@ -248,6 +250,17 @@ export component MainWindow inherits Window {
         scroll-offset <=> root.settings-scroll;
         scroll-bounds(x, y, width, viewport, content) => { root.scroll-bounds("settings", x, y, width, viewport, content); }
         log-in => { AuthUi.open = true; }
+    }
+
+    if root.section == Section.search && !root.details-open && !root.playing: SearchContent {
+        x: root.nav-width;
+        y: root.bar-height;
+        width: parent.width - root.nav-width;
+        height: parent.height - root.bar-height;
+        viewport-width: root.width;
+        scroll-offset <=> root.search-scroll;
+        scroll-bounds(x, y, width, viewport, content) => { root.scroll-bounds("search", x, y, width, viewport, content); }
+        open-item(id, kind, title) => { root.details-open = true; root.open-item(id, kind, title); }
     }
 
     if AuthUi.open: IntroContent {

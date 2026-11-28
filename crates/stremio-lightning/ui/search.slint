@@ -1,0 +1,211 @@
+// Based on stremio-web (https://github.com/Stremio/stremio-web),
+// Copyright (C) 2017-2024 Smart code 203358507.
+// Layout numbers from src/routes/Search/styles.less.
+// Licence basis: ../THIRD_PARTY_NOTICES.md.
+import { ClassStyles } from "class-styles.slint";
+import { CatalogRow, MetaRow } from "meta-row.slint";
+import { Theme } from "theme.slint";
+
+export global SearchUi {
+    in-out property <string> query;
+    in-out property <string> submitted-query;
+    in-out property <bool> has-catalogs: true;
+    in-out property <[CatalogRow]> rows: [];
+    in-out property <bool> popup-open: false;
+    in-out property <[string]> history: [];
+    in-out property <[string]> suggestions: [];
+    callback query-changed(string);
+    callback submit(string);
+    callback clear-query();
+    callback focus-bar();
+    callback dismiss-popup();
+    callback pick-history(string);
+    callback pick-suggestion(string);
+    callback clear-history();
+    callback see-all-row(int);
+}
+
+component SearchHintTile inherits VerticalLayout {
+    in property <image> icon-source;
+    in property <string> label;
+    in property <length> rem-size;
+
+    spacing: 2 * root.rem-size;
+    alignment: start;
+
+    HorizontalLayout {
+        alignment: center;
+        Image {
+            source: root.icon-source;
+            width: 4 * root.rem-size;
+            height: 4 * root.rem-size;
+            colorize: Theme.text;
+            opacity: 0.4;
+        }
+    }
+
+    Text {
+        text: root.label;
+        font-size: 1.2 * root.rem-size;
+        color: Theme.text;
+        opacity: 0.4;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}
+
+export component SearchContent inherits Rectangle {
+    in property <length> viewport-width;
+    in-out property <length> scroll-offset <=> search-scroll.content-y;
+    callback scroll-bounds(length, length, length, length, length);
+    callback open-item(string, string, string);
+
+    property <length> rem-size: Theme.rem-size(root.viewport-width);
+    property <int> poster-items: root.viewport-width <= 800px ? 4
+        : root.viewport-width <= 1000px ? 5
+        : root.viewport-width <= 1300px ? 6
+        : root.viewport-width <= 1600px ? 7
+        : root.viewport-width <= 1900px ? 8
+        : root.viewport-width <= 2200px ? 9 : 10;
+    property <int> landscape-items: root.viewport-width <= 800px ? 3
+        : root.viewport-width <= 1000px ? 4
+        : root.viewport-width <= 1300px ? 5
+        : root.viewport-width <= 1600px ? 6
+        : root.viewport-width <= 1900px ? 7
+        : root.viewport-width <= 2200px ? 8 : 10;
+    property <length> hints-width: root.viewport-width > 1600px ? root.width * 0.5
+        : root.viewport-width > 1300px ? root.width * 0.7
+        : root.viewport-width > 800px ? root.width * 0.9
+        : root.width;
+
+    changed width => {
+        root.scroll-bounds(self.absolute-position.x, self.absolute-position.y, self.width, search-scroll.height, search-scroll.content-height);
+    }
+    changed height => {
+        root.scroll-bounds(self.absolute-position.x, self.absolute-position.y, self.width, search-scroll.height, search-scroll.content-height);
+    }
+
+    background: ClassStyles.background-or(ClassStyles.search, transparent);
+
+    if SearchUi.submitted-query == "": Rectangle {
+        width: parent.width;
+        height: parent.height;
+
+        VerticalLayout {
+            x: (parent.width - root.hints-width) / 2;
+            y: (parent.height - self.preferred-height) / 2;
+            width: root.hints-width;
+            height: self.preferred-height;
+            spacing: 4 * root.rem-size;
+            padding-left: 2 * root.rem-size;
+            padding-right: 2 * root.rem-size;
+
+            Text {
+                text: "You Can Search Anything...";
+                font-size: 1.6 * root.rem-size;
+                font-weight: 500;
+                color: Theme.text;
+                opacity: 0.4;
+                horizontal-alignment: center;
+            }
+
+            HorizontalLayout {
+                spacing: 2 * root.rem-size;
+
+                SearchHintTile {
+                    horizontal-stretch: 1;
+                    rem-size: root.rem-size;
+                    icon-source: @image-url("icons/trailer.svg");
+                    label: "Movies, Series, YouTube & TV";
+                }
+                SearchHintTile {
+                    horizontal-stretch: 1;
+                    rem-size: root.rem-size;
+                    icon-source: @image-url("icons/actors.svg");
+                    label: "Actors, Directors & Writers";
+                }
+                SearchHintTile {
+                    horizontal-stretch: 1;
+                    rem-size: root.rem-size;
+                    icon-source: @image-url("icons/link.svg");
+                    label: "HTTP & Magnet Links";
+                }
+                SearchHintTile {
+                    horizontal-stretch: 1;
+                    rem-size: root.rem-size;
+                    icon-source: @image-url("icons/imdb.svg");
+                    label: "IMDB / TVDB links";
+                }
+            }
+        }
+    }
+
+    if SearchUi.submitted-query != "" && !SearchUi.has-catalogs: Rectangle {
+        width: parent.width;
+        height: parent.height;
+
+        VerticalLayout {
+            x: (parent.width - Math.min(parent.width - 4 * root.rem-size, 42 * root.rem-size)) / 2;
+            y: 4 * root.rem-size;
+            width: Math.min(parent.width - 4 * root.rem-size, 42 * root.rem-size);
+            height: self.preferred-height;
+            spacing: root.rem-size;
+
+            HorizontalLayout {
+                alignment: center;
+                Image {
+                    source: @image-url("images/empty.png");
+                    width: 12 * root.rem-size;
+                    height: 12 * root.rem-size;
+                    image-fit: contain;
+                    opacity: 0.9;
+                }
+            }
+
+            Text {
+                text: "No addons were requested for catalogs!";
+                font-size: 2.5 * root.rem-size;
+                font-weight: 500;
+                color: Theme.text;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+    }
+
+    search-scroll := Flickable {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        interactive: false;
+        visible: SearchUi.submitted-query != "" && SearchUi.has-catalogs;
+        content-width: parent.width;
+        content-height: rows-col.preferred-height;
+
+        changed content-height => {
+            root.scroll-bounds(root.absolute-position.x, root.absolute-position.y, root.width, self.height, self.content-height);
+        }
+
+        rows-col := VerticalLayout {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            padding-left: root.rem-size;
+            padding-right: root.rem-size;
+            padding-top: root.rem-size;
+            padding-bottom: 2 * root.rem-size;
+            spacing: 2 * root.rem-size;
+
+            for row[index] in SearchUi.rows: MetaRow {
+                catalog: row;
+                rem-size: root.rem-size;
+                visible-items: row.shape == "landscape" ? root.landscape-items : root.poster-items;
+                viewport-width: root.viewport-width;
+                viewport-height: root.height;
+                open-item(id, kind, title) => { root.open-item(id, kind, title); }
+                see-all => { SearchUi.see-all-row(index); }
+            }
+        }
+    }
+}

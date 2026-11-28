@@ -14,6 +14,7 @@ import {
     PlayerToastIndicator,
     PlayerVolumeIndicator,
 } from "player/overlays.slint";
+import { PlayerSpeedHoldPill } from "player/speed-hold-pill.slint";
 import { PlayerSideDrawer } from "player/side-drawer.slint";
 import { PlayerUi } from "player/state.slint";
 import {
@@ -44,6 +45,8 @@ export component PlayerScreen inherits Rectangle {
 
     property <bool> volume-shown: false;
     property <float> volume-shown-value: 100;
+    property <bool> speed-hold-active: false;
+    property <bool> suppress-next-speed-toast: false;
     property <string> indicator;
     property <int> idle: 0;
     property <bool> pulse: false;
@@ -102,6 +105,14 @@ export component PlayerScreen inherits Rectangle {
         running: false;
         triggered => { root.drag-time = -1; }
     }
+    suppress-speed-toast-clock := Timer {
+        interval: 300ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.suppress-next-speed-toast = false;
+        }
+    }
 
     changed volume-state => {
         root.idle = 0;
@@ -116,7 +127,21 @@ export component PlayerScreen inherits Rectangle {
         volume-clock.running = false;
         volume-clock.running = true;
     }
-    changed speed-state => { root.show-indicator("Playback speed " + (Math.round(root.speed-state * 100) / 100) + "x"); }
+    changed speed-hold-active => {
+        if (!root.speed-hold-active) {
+            root.suppress-next-speed-toast = true;
+            suppress-speed-toast-clock.running = false;
+            suppress-speed-toast-clock.running = true;
+        }
+    }
+    changed speed-state => {
+        if (root.speed-hold-active || root.suppress-next-speed-toast) {
+            root.suppress-next-speed-toast = false;
+            suppress-speed-toast-clock.running = false;
+        } else {
+            root.show-indicator("Playback speed " + (Math.round(root.speed-state * 100) / 100) + "x");
+        }
+    }
     changed scale-state => { root.show-indicator(root.scale-words); }
     changed subtitles-size-state => { root.show-indicator("Subtitles size " + Math.round(root.subtitles-size-state) + "%"); }
     changed subtitles-offset-state => { root.show-indicator("Subtitles delay " + (Math.round(root.subtitles-offset-state) / 1000).to-fixed(2) + "s"); }
@@ -158,6 +183,11 @@ export component PlayerScreen inherits Rectangle {
     if root.volume-shown && root.controls-visible: PlayerVolumeIndicator {
         x: (root.width - self.width) / 2; y: (root.height - self.height) / 2;
         rem-size: root.rem-size; volume-glyph: root.volume-glyph; volume-value: root.volume-shown-value;
+    }
+    if root.speed-hold-active: PlayerSpeedHoldPill {
+        x: (root.width - self.width) / 2;
+        y: root.controls-visible ? 5.6 * root.rem-size : 2.2 * root.rem-size;
+        rem-size: root.rem-size;
     }
     if root.indicator != "" && root.controls-visible: PlayerToastIndicator {
         x: (root.width - self.width) / 2; y: root.height - 14 * root.rem-size;
@@ -239,11 +269,13 @@ export component PlayerScreen inherits Rectangle {
     }
     key-handler := PlayerKeyHandler {
         live: PlayerUi.menu == "" && !root.drawer-open && !root.next-open;
+        paused: PlayerUi.paused;
         has-episodes: PlayerUi.has-episodes; next-open: root.next-open;
         volume: PlayerUi.volume; speed: PlayerUi.speed;
         seek-step: PlayerUi.seek-step; seek-short-step: PlayerUi.seek-short-step;
         fullscreen: PlayerUi.fullscreen; esc-exit-fullscreen: PlayerUi.esc-exit-fullscreen;
         menu <=> PlayerUi.menu; drawer-open <=> root.drawer-open;
+        speed-hold-active <=> root.speed-hold-active;
         play-pause => { PlayerUi.play-pause(); }
         seek-by(o) => { PlayerUi.seek-by(o); }
         set-volume(v) => { PlayerUi.set-volume(v); }

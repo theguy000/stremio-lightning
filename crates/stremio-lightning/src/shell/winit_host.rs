@@ -37,7 +37,7 @@ impl Bounds {
     }
 }
 
-pub(crate) type ScrollBounds = Rc<RefCell<[Option<Bounds>; 5]>>;
+pub(crate) type ScrollBounds = Rc<RefCell<[Option<Bounds>; 6]>>;
 
 #[derive(Clone, Copy)]
 enum Target {
@@ -46,6 +46,7 @@ enum Target {
     Library,
     Addons,
     Settings,
+    Search,
 }
 
 impl Target {
@@ -56,6 +57,7 @@ impl Target {
             "library" => Some(Self::Library),
             "addons" => Some(Self::Addons),
             "settings" => Some(Self::Settings),
+            "search" => Some(Self::Search),
             _ => None,
         }
     }
@@ -71,6 +73,7 @@ impl Target {
             Self::Library => window.get_library_scroll(),
             Self::Addons => window.get_addons_scroll(),
             Self::Settings => window.get_settings_scroll(),
+            Self::Search => window.get_search_scroll(),
         }
     }
 
@@ -81,6 +84,7 @@ impl Target {
             Self::Library => window.set_library_scroll(value),
             Self::Addons => window.set_addons_scroll(value),
             Self::Settings => window.set_settings_scroll(value),
+            Self::Search => window.set_search_scroll(value),
         }
     }
 }
@@ -93,7 +97,7 @@ pub(crate) fn install(
     on_focus_gain: impl Fn() + 'static,
     on_minimize: impl Fn() + 'static,
 ) -> ScrollBounds {
-    let bounds: ScrollBounds = Rc::new(RefCell::new([None; 5]));
+    let bounds: ScrollBounds = Rc::new(RefCell::new([None; 6]));
     let shared_bounds = bounds.clone();
     {
         let bounds = bounds.clone();
@@ -198,7 +202,7 @@ pub(crate) fn install(
 fn handle_wheel(
     weak: &Weak<MainWindow>,
     slint_window: &slint::Window,
-    bounds: &RefCell<[Option<Bounds>; 5]>,
+    bounds: &RefCell<[Option<Bounds>; 6]>,
     at: LogicalPosition,
     delta: MouseScrollDelta,
 ) -> EventResult {
@@ -222,6 +226,7 @@ fn handle_wheel(
         }
         Section::Addons => Target::Addons,
         Section::Settings => Target::Settings,
+        Section::Search => Target::Search,
         _ => return EventResult::Propagate,
     };
     let down = match delta {

@@ -213,6 +213,8 @@ fn scroll_or_key(window: &MainWindow, delta: f32, fallback_key: Key) {
             .set_addons_scroll((window.get_addons_scroll() + delta).clamp(bound_floor(3), 0.0)),
         Section::Settings => window
             .set_settings_scroll((window.get_settings_scroll() + delta).clamp(bound_floor(4), 0.0)),
+        Section::Search => window
+            .set_search_scroll((window.get_search_scroll() + delta).clamp(bound_floor(5), 0.0)),
         _ => tap_key(window, fallback_key),
     }
 }

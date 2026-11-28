@@ -1,6 +1,7 @@
 // Keyboard shortcuts for the Player screen, using user-configured seek step durations.
 export component PlayerKeyHandler inherits Rectangle {
     in property <bool> live;
+    in property <bool> paused;
     in property <bool> has-episodes;
     in property <bool> next-open;
     in property <float> volume;
@@ -11,6 +12,11 @@ export component PlayerKeyHandler inherits Rectangle {
     in property <bool> esc-exit-fullscreen: true;
     in-out property <string> menu;
     in-out property <bool> drawer-open;
+    in-out property <bool> speed-hold-active: false;
+
+    property <bool> space-down: false;
+    property <float> saved-speed: 1;
+    property <bool> resumed-for-hold: false;
 
     callback play-pause();
     callback seek-by(float);
@@ -29,6 +35,36 @@ export component PlayerKeyHandler inherits Rectangle {
     width: 0;
     height: 0;
 
+    function restore-speed-hold() {
+        root.speed-hold-active = false;
+        if (root.resumed-for-hold) {
+            root.resumed-for-hold = false;
+            root.play-pause();
+        }
+        if (Math.abs(root.speed - root.saved-speed) >= 0.01) {
+            root.set-speed(root.saved-speed);
+        }
+    }
+
+    space-hold-timer := Timer {
+        interval: 250ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if (root.space-down && root.live && !root.speed-hold-active) {
+                root.speed-hold-active = true;
+                root.saved-speed = root.speed;
+                if (root.paused) {
+                    root.play-pause();
+                    root.resumed-for-hold = true;
+                }
+                if (Math.abs(root.speed - 2.0) >= 0.01) {
+                    root.set-speed(2.0);
+                }
+            }
+        }
+    }
+
     public function focus-keys() {
         keys.focus();
     }
@@ -37,9 +73,39 @@ export component PlayerKeyHandler inherits Rectangle {
         width: 0;
         height: 0;
 
-        KeyBinding {
-            keys: @keys(Space);
-            activated => { if (root.live) { root.play-pause(); } }
+        changed has-focus => {
+            if (!self.has-focus && root.space-down) {
+                space-hold-timer.running = false;
+                root.space-down = false;
+                if (root.speed-hold-active) {
+                    root.restore-speed-hold();
+                }
+            }
+        }
+
+        key-pressed(event) => {
+            if (event.text == Key.Space && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta && !event.modifiers.shift) {
+                if (!event.repeat && !root.space-down && root.live) {
+                    root.space-down = true;
+                    space-hold-timer.running = true;
+                }
+                return accept;
+            }
+            reject
+        }
+
+        key-released(event) => {
+            if (event.text == Key.Space && root.space-down) {
+                space-hold-timer.running = false;
+                root.space-down = false;
+                if (root.speed-hold-active) {
+                    root.restore-speed-hold();
+                } else if (root.live) {
+                    root.play-pause();
+                }
+                return accept;
+            }
+            reject
         }
         KeyBinding {
             keys: @keys(RightArrow);
