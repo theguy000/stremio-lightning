@@ -1,6 +1,7 @@
 // Settings -> Manage Profiles page matching Stremio Web layout with local scope.
 import { Theme } from "../theme.slint";
 import { SettingsGroup, SettingsPageHeader, SettingsRow, SettingsRowButton } from "primitives.slint";
+import { ProfileAvatarPicker } from "profiles-avatars.slint";
 import { ProfileStrip } from "profiles-strip.slint";
 import { ProfilesUi } from "profiles-types.slint";
 
@@ -104,6 +105,10 @@ export component ManageProfilesPage inherits VerticalLayout {
                         }
                     }
                 }
+            }
+
+            ProfileAvatarPicker {
+                rem-size: root.rem-size;
             }
 
             if !ProfilesUi.add-mode: HorizontalLayout {

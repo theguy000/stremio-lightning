@@ -1,0 +1,188 @@
+// Categorized Netflix-style avatar picker (Classics, Characters, Stremio, Local image).
+import { Theme } from "../theme.slint";
+import { SettingsRowButton } from "primitives.slint";
+import { AvatarOption, ProfilesUi } from "profiles-types.slint";
+
+component AvatarTile inherits Rectangle {
+    in property <length> rem-size;
+    in property <AvatarOption> option;
+    in property <bool> selected: false;
+    callback clicked();
+
+    width: 3.6 * root.rem-size;
+    height: 3.6 * root.rem-size;
+    border-radius: 0.7 * root.rem-size;
+    background: Theme.overlay;
+    border-width: root.selected ? 2.5px : (t.has-hover ? 1.5px : 0px);
+    border-color: root.selected ? Theme.accent : Theme.text;
+    clip: true;
+
+    if root.option.has-image: Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.option.image;
+        image-fit: cover;
+    }
+    if !root.option.has-image: Text {
+        width: parent.width;
+        height: parent.height;
+        text: "...";
+        font-size: 0.8 * root.rem-size;
+        color: Theme.text;
+        opacity: 0.5;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    t := TouchArea {
+        mouse-cursor: pointer;
+        accessible-role: button;
+        accessible-label: root.option.label;
+        clicked => { root.clicked(); }
+    }
+}
+
+component AvatarCategoryRow inherits VerticalLayout {
+    in property <length> rem-size;
+    in property <string> heading;
+    in property <[AvatarOption]> items;
+    in property <bool> is-stremio: false;
+
+    spacing: 0.55 * root.rem-size;
+    alignment: start;
+
+    Text {
+        text: root.heading;
+        font-size: 0.85 * root.rem-size;
+        font-weight: 600;
+        color: Theme.text;
+        opacity: 0.75;
+    }
+
+    // Row 1 (up to 8 tiles)
+    HorizontalLayout {
+        spacing: 0.6 * root.rem-size;
+        alignment: start;
+        for opt[idx] in root.items: Rectangle {
+            visible: idx < 8;
+            width: idx < 8 ? 3.6 * root.rem-size : 0px;
+            height: idx < 8 ? 3.6 * root.rem-size : 0px;
+            if idx < 8: AvatarTile {
+                rem-size: root.rem-size;
+                option: opt;
+                selected: ProfilesUi.selected-avatar-key == opt.key;
+                clicked => {
+                    if (root.is-stremio) {
+                        ProfilesUi.select-stremio-avatar(opt.stremio-index);
+                    } else {
+                        ProfilesUi.select-svg-avatar(opt.id);
+                    }
+                }
+            }
+        }
+    }
+
+    // Row 2 (items 8..16, used by 12 Stremio avatars)
+    if root.items.length > 8: HorizontalLayout {
+        spacing: 0.6 * root.rem-size;
+        alignment: start;
+        for opt[idx] in root.items: Rectangle {
+            visible: idx >= 8;
+            width: idx >= 8 ? 3.6 * root.rem-size : 0px;
+            height: idx >= 8 ? 3.6 * root.rem-size : 0px;
+            if idx >= 8: AvatarTile {
+                rem-size: root.rem-size;
+                option: opt;
+                selected: ProfilesUi.selected-avatar-key == opt.key;
+                clicked => {
+                    if (root.is-stremio) {
+                        ProfilesUi.select-stremio-avatar(opt.stremio-index);
+                    } else {
+                        ProfilesUi.select-svg-avatar(opt.id);
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component ProfileAvatarPicker inherits VerticalLayout {
+    in property <length> rem-size;
+    spacing: 0.9 * root.rem-size;
+    padding-top: 0.5 * root.rem-size;
+
+    Rectangle { height: 1px; background: Theme.overlay; }
+
+    HorizontalLayout {
+        alignment: space-between;
+        spacing: 0.75 * root.rem-size;
+
+        HorizontalLayout {
+            spacing: 0.5 * root.rem-size;
+            alignment: start;
+
+            Text {
+                text: "Select profile avatar";
+                font-size: 0.95 * root.rem-size;
+                font-weight: 500;
+                color: Theme.text;
+                opacity: 0.75;
+                vertical-alignment: center;
+            }
+
+            Rectangle {
+                width: 2 * root.rem-size;
+                height: 2 * root.rem-size;
+                border-radius: 1 * root.rem-size;
+                background: exp-t.has-hover ? Theme.overlay : transparent;
+
+                Image {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 1 * root.rem-size;
+                    height: 1 * root.rem-size;
+                    source: ProfilesUi.avatars-expanded
+                        ? @image-url("../icons/caret-up.svg")
+                        : @image-url("../icons/caret-down.svg");
+                    colorize: Theme.text;
+                    opacity: 0.75;
+                }
+                exp-t := TouchArea {
+                    mouse-cursor: pointer;
+                    accessible-role: button;
+                    accessible-label: ProfilesUi.avatars-expanded ? "Collapse avatars" : "Expand avatars";
+                    clicked => { ProfilesUi.avatars-expanded = !ProfilesUi.avatars-expanded; }
+                }
+            }
+        }
+
+        SettingsRowButton {
+            rem-size: root.rem-size;
+            label: "Choose local image";
+            clicked => { ProfilesUi.pick-local-avatar(); }
+        }
+    }
+
+    if ProfilesUi.avatars-expanded: VerticalLayout {
+        spacing: 1.1 * root.rem-size;
+
+        AvatarCategoryRow {
+            rem-size: root.rem-size;
+            heading: "Classics";
+            items: ProfilesUi.classic-avatars;
+        }
+
+        AvatarCategoryRow {
+            rem-size: root.rem-size;
+            heading: "Characters";
+            items: ProfilesUi.character-avatars;
+        }
+
+        AvatarCategoryRow {
+            rem-size: root.rem-size;
+            heading: "Stremio";
+            items: ProfilesUi.stremio-avatars;
+            is-stremio: true;
+        }
+    }
+}

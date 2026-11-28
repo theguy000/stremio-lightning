@@ -12,6 +12,7 @@ pub mod cache_root;
 pub mod content;
 pub mod content_filter;
 mod options;
+pub mod profile_avatars;
 pub mod profiles;
 pub mod search;
 pub mod streaming;

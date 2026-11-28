@@ -1,6 +1,7 @@
 // Based on stremio-web Menu.tsx/less, AccountRow.tsx/less, and SearchField.tsx/less.
 import { ClassStyles } from "../class-styles.slint";
 import { Theme } from "../theme.slint";
+import { ProfilesUi } from "profiles-types.slint";
 import { SettingsUi } from "types.slint";
 
 component NavGroupLabel inherits Rectangle {
@@ -124,7 +125,7 @@ export component SettingsMenu inherits Rectangle {
                             clip: true;
 
                             Image {
-                                source: @image-url("../images/anonymous.png");
+                                source: ProfilesUi.active-has-avatar ? ProfilesUi.active-avatar : @image-url("../images/anonymous.png");
                                 x: 2px; y: 2px;
                                 width: parent.width - 4px;
                                 height: parent.height - 4px;

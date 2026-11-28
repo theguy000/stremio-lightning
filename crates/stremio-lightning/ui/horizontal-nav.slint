@@ -3,6 +3,7 @@
 // Layout numbers from src/components/NavBars/HorizontalNavBar.
 // Licence basis: ../THIRD_PARTY_NOTICES.md.
 import { ClassStyles } from "class-styles.slint";
+import { ProfilesUi } from "settings/profiles-types.slint";
 import { Theme } from "theme.slint";
 
 component SearchBar inherits Rectangle {
@@ -222,6 +223,14 @@ export component HorizontalNavBar inherits Rectangle {
                     background: ClassStyles.background-or(ClassStyles.avatar, Theme.avatar);
                     opacity: ClassStyles.opacity-or(ClassStyles.avatar, 1.0);
                     visible: !ClassStyles.avatar.hidden;
+                    clip: true;
+
+                    if ProfilesUi.active-has-avatar: Image {
+                        width: parent.width;
+                        height: parent.height;
+                        source: ProfilesUi.active-avatar;
+                        image-fit: cover;
+                    }
                 }
                 caret-icon := Image {
                     source: @image-url("icons/caret-down.svg");

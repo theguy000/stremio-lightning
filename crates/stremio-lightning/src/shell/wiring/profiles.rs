@@ -1,12 +1,36 @@
 //! Settings -> Manage Profiles callbacks wired to `LocalExtras` and `ProfilesUi`.
 
+use std::path::Path;
+use std::sync::atomic::Ordering;
+
 use slint::ComponentHandle;
 
 use super::Wiring;
 use crate::plumbing::local_settings::new_uuid;
 use crate::plumbing::profile_store::LocalProfileAvatar;
-use crate::screens::settings::profiles;
+use crate::plumbing::{file_dialog, profile_avatars as avatar_io};
+use crate::screens::settings::{profile_avatars, profiles};
+use crate::shell::view::profile_svg::{avatar_key, evict_local_avatar_cache, resolve_avatar};
 use crate::{MainWindow, ProfilesUi};
+
+fn parse_avatar_key(key: &str) -> LocalProfileAvatar {
+    if let Some(id) = key.strip_prefix("svg:") {
+        if profile_avatars::is_valid_svg_id(id) {
+            return LocalProfileAvatar::ClassicSvg(id.to_owned());
+        }
+    } else if let Some(raw) = key.strip_prefix("stremio:") {
+        if let Ok(idx) = raw.parse::<u8>() {
+            if idx < profile_avatars::STREMIO_AVATAR_COUNT {
+                return LocalProfileAvatar::Stremio(idx);
+            }
+        }
+    } else if let Some(file) = key.strip_prefix("local:") {
+        if !file.is_empty() {
+            return LocalProfileAvatar::LocalFile(file.to_owned());
+        }
+    }
+    LocalProfileAvatar::default()
+}
 
 impl Wiring {
     fn profile_scope(&self) -> (String, String) {
@@ -15,6 +39,13 @@ impl Wiring {
             view.profiles.account_key.clone(),
             view.profiles.default_primary_name.clone(),
         )
+    }
+
+    fn set_preview_avatar(&self, ui: &ProfilesUi<'_>, avatar: &LocalProfileAvatar) {
+        let img = resolve_avatar(avatar, self.app.data_dir(), self.app.images());
+        ui.set_selected_has_avatar(img.is_some());
+        ui.set_selected_avatar(img.unwrap_or_default());
+        ui.set_selected_avatar_key(avatar_key(avatar).into());
     }
 
     pub(super) fn select_profile(&self, id: String) {
@@ -33,6 +64,7 @@ impl Wiring {
         ui.set_selected_is_primary(p.is_primary);
         ui.set_selected_is_active(p.is_active);
         ui.set_selected_has_pin(p.has_pin);
+        self.set_preview_avatar(&ui, &p.avatar);
     }
 
     pub(super) fn start_add_profile(&self) {
@@ -49,10 +81,16 @@ impl Wiring {
         ui.set_selected_is_primary(false);
         ui.set_selected_is_active(false);
         ui.set_selected_has_pin(false);
+        self.set_preview_avatar(&ui, &LocalProfileAvatar::default());
     }
 
     pub(super) fn create_profile(&self, raw_name: String) -> bool {
         let (acct, def_name) = self.profile_scope();
+        let avatar = self
+            .window
+            .upgrade()
+            .map(|w| parse_avatar_key(w.global::<ProfilesUi>().get_selected_avatar_key().as_str()))
+            .unwrap_or_default();
         let new_id = new_uuid().unwrap_or_default();
         let created_id = {
             let mut extras = self.app.local_extras();
@@ -62,7 +100,7 @@ impl Wiring {
                 &def_name,
                 new_id,
                 &raw_name,
-                LocalProfileAvatar::default(),
+                avatar,
                 None,
             ) {
                 Ok(id) => {
@@ -119,14 +157,25 @@ impl Wiring {
 
     pub(super) fn delete_profile(&self, id: String) {
         let (acct, def_name) = self.profile_scope();
-        {
+        let removed_local = {
             let mut extras = self.app.local_extras();
-            if let Err(msg) = profiles::delete_profile(&mut extras.profiles, &acct, &def_name, &id)
-            {
-                self.say(msg);
-                return;
+            match profiles::delete_profile(&mut extras.profiles, &acct, &def_name, &id) {
+                Ok(removed) => {
+                    extras.save(self.app.data_dir());
+                    match removed.avatar {
+                        LocalProfileAvatar::LocalFile(file) => Some(file),
+                        _ => None,
+                    }
+                }
+                Err(msg) => {
+                    self.say(msg);
+                    return;
+                }
             }
-            extras.save(self.app.data_dir());
+        };
+        if let Some(file) = removed_local {
+            avatar_io::remove_local_avatar(self.app.data_dir(), &file);
+            evict_local_avatar_cache(&file);
         }
         if let Some(window) = self.window.upgrade() {
             let ui = window.global::<ProfilesUi>();
@@ -135,6 +184,85 @@ impl Wiring {
         }
         self.app.settings().refresh();
         self.select_profile(profiles::PRIMARY_PROFILE_ID.to_owned());
+    }
+
+    fn apply_avatar_choice(&self, avatar: LocalProfileAvatar) {
+        let Some(window) = self.window.upgrade() else {
+            return;
+        };
+        let ui = window.global::<ProfilesUi>();
+        if ui.get_add_mode() {
+            if let LocalProfileAvatar::LocalFile(old) =
+                parse_avatar_key(ui.get_selected_avatar_key().as_str())
+            {
+                if avatar != LocalProfileAvatar::LocalFile(old.clone()) {
+                    avatar_io::remove_local_avatar(self.app.data_dir(), &old);
+                    evict_local_avatar_cache(&old);
+                }
+            }
+            self.set_preview_avatar(&ui, &avatar);
+            return;
+        }
+        let target_id = ui.get_selected_id().to_string();
+        let (acct, def_name) = self.profile_scope();
+        let replaced = {
+            let mut extras = self.app.local_extras();
+            match profile_avatars::set_profile_avatar(
+                &mut extras.profiles,
+                &acct,
+                &def_name,
+                &target_id,
+                avatar.clone(),
+            ) {
+                Ok(old) => {
+                    extras.save(self.app.data_dir());
+                    old
+                }
+                Err(msg) => {
+                    self.say(msg);
+                    return;
+                }
+            }
+        };
+        if let Some(file) = replaced {
+            avatar_io::remove_local_avatar(self.app.data_dir(), &file);
+            evict_local_avatar_cache(&file);
+        }
+        self.set_preview_avatar(&ui, &avatar);
+        self.app.settings().refresh();
+    }
+
+    pub(super) fn select_svg_avatar(&self, id: String) {
+        self.apply_avatar_choice(LocalProfileAvatar::ClassicSvg(id));
+    }
+
+    pub(super) fn select_stremio_avatar(&self, index: i32) {
+        let Ok(idx) = u8::try_from(index) else {
+            return;
+        };
+        if let Some(url) = profile_avatars::stremio_avatar_url(idx) {
+            self.app.viewport().request_image(url);
+        }
+        self.apply_avatar_choice(LocalProfileAvatar::Stremio(idx));
+    }
+
+    pub(super) fn pick_local_avatar(&self) {
+        if self.dialog_open.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let w = self.clone();
+        let _ = slint::spawn_local(async move {
+            let picked = file_dialog::pick_avatar_image().await;
+            w.dialog_open.store(false, Ordering::SeqCst);
+            let Some(picked) = picked else {
+                return;
+            };
+            let stem = new_uuid().unwrap_or_else(|| "avatar".to_owned());
+            match avatar_io::import_local_avatar(w.app.data_dir(), Path::new(&picked), &stem) {
+                Ok(filename) => w.apply_avatar_choice(LocalProfileAvatar::LocalFile(filename)),
+                Err(msg) => w.say(&msg),
+            }
+        });
     }
 }
 
@@ -152,4 +280,10 @@ pub(super) fn wire(window: &MainWindow, wiring: &Wiring) {
     ui.on_switch_profile(move |id| w.switch_profile(id.to_string()));
     let w = wiring.clone();
     ui.on_delete_profile(move |id| w.delete_profile(id.to_string()));
+    let w = wiring.clone();
+    ui.on_select_svg_avatar(move |id| w.select_svg_avatar(id.to_string()));
+    let w = wiring.clone();
+    ui.on_select_stremio_avatar(move |idx| w.select_stremio_avatar(idx));
+    let w = wiring.clone();
+    ui.on_pick_local_avatar(move || w.pick_local_avatar());
 }

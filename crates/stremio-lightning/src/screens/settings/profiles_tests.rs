@@ -1,3 +1,7 @@
+use super::profile_avatars::{
+    active_stremio_avatar_url, all_stremio_avatar_urls, is_valid_svg_id, set_profile_avatar,
+    stremio_avatar_url, CHARACTER_SVGS, CLASSIC_SVGS,
+};
 use super::profiles::{
     account_key, add_profile, default_primary_name, delete_profile, project, rename_profile,
     set_active_profile, PRIMARY_PROFILE_ID,
@@ -153,4 +157,55 @@ fn settings_search_indexes_manage_profiles_and_profile_names() {
     assert!(named
         .iter()
         .any(|h| h.page == "profiles" && h.row == "profile:kid-1" && h.label == "Maya"));
+}
+
+#[test]
+fn avatar_catalog_and_update_return_replaced_local_file() {
+    assert_eq!(CLASSIC_SVGS.len(), 8);
+    assert_eq!(CHARACTER_SVGS.len(), 8);
+    assert_eq!(all_stremio_avatar_urls().count(), 12);
+    assert!(is_valid_svg_id("smile-blue"));
+    assert!(is_valid_svg_id("char-robot"));
+    assert!(!is_valid_svg_id("not-real"));
+    assert_eq!(
+        stremio_avatar_url(0).as_deref(),
+        Some("https://www.stremio.com/images/avatars/avatar-0.png")
+    );
+    assert!(stremio_avatar_url(12).is_none());
+
+    let mut settings = ProfilesSettings::default();
+    assert!(set_profile_avatar(
+        &mut settings,
+        "guest",
+        "Admin",
+        PRIMARY_PROFILE_ID,
+        LocalProfileAvatar::ClassicSvg("unknown".into()),
+    )
+    .is_err());
+
+    let replaced_none = set_profile_avatar(
+        &mut settings,
+        "guest",
+        "Admin",
+        PRIMARY_PROFILE_ID,
+        LocalProfileAvatar::LocalFile("custom-1.png".into()),
+    )
+    .unwrap();
+    assert!(replaced_none.is_none());
+
+    let replaced_old = set_profile_avatar(
+        &mut settings,
+        "guest",
+        "Admin",
+        PRIMARY_PROFILE_ID,
+        LocalProfileAvatar::Stremio(5),
+    )
+    .unwrap();
+    assert_eq!(replaced_old.as_deref(), Some("custom-1.png"));
+
+    let view = project(&settings, "", "", false);
+    assert_eq!(
+        active_stremio_avatar_url(&view).as_deref(),
+        Some("https://www.stremio.com/images/avatars/avatar-5.png")
+    );
 }

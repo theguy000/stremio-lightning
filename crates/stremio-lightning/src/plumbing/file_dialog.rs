@@ -54,6 +54,19 @@ pub async fn pick_mpv_config(start_dir: Option<&Path>) -> Option<String> {
         .map(|h| h.path().to_string_lossy().into_owned())
 }
 
+pub async fn pick_avatar_image() -> Option<String> {
+    let title = "Choose profile avatar image";
+    if let Some(spy) = FILE_SPY.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        return spy(title, None).map(|p| p.to_string_lossy().into_owned());
+    }
+    rfd::AsyncFileDialog::new()
+        .set_title(title)
+        .add_filter("Images", &["png", "jpg", "jpeg", "webp"])
+        .pick_file()
+        .await
+        .map(|h| h.path().to_string_lossy().into_owned())
+}
+
 /// Default folder when opening the `mpv.conf` picker: parent of current config, else `{config_dir}/mpv`.
 pub fn default_mpv_dir(current: Option<&str>) -> Option<PathBuf> {
     if let Some(parent) = current

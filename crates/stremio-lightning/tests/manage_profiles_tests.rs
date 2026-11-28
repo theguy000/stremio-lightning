@@ -38,9 +38,14 @@ fn click(window: &MainWindow, label: &str) {
 }
 
 #[test]
-fn manage_profiles_crud_limit_search_and_header_scope_work_in_window() {
+fn manage_profiles_crud_limit_search_and_avatars_work_in_window() {
     i_slint_backend_testing::init_integration_test_with_mock_time();
-    let data_dir = temp_dir("crud");
+    let data_dir = temp_dir("e2e");
+    let src_img = data_dir.join("picked.png");
+    image::RgbaImage::from_pixel(300, 300, image::Rgba([220, 40, 80, 255]))
+        .save(&src_img)
+        .expect("write fixture png");
+
     let booted = stremio_lightning::boot(data_dir.clone()).expect("app boots");
     let window = &booted.window;
     window
@@ -64,7 +69,39 @@ fn manage_profiles_crud_limit_search_and_header_scope_work_in_window() {
     assert_eq!(p_ui.get_active_profile_name().as_str(), "Admin");
     assert!(p_ui.get_can_add());
 
-    // Create 5 more profiles via ProfilesUi callbacks to reach the 6-profile limit.
+    // Avatar catalog: 8 Classics + 8 Characters + 12 Stremio official avatars.
+    assert_eq!(p_ui.get_classic_avatars().row_count(), 8);
+    assert_eq!(p_ui.get_character_avatars().row_count(), 8);
+    assert_eq!(p_ui.get_stremio_avatars().row_count(), 12);
+    assert!(p_ui.get_active_has_avatar());
+    assert!(p_ui.get_selected_has_avatar());
+
+    // Select a bundled character SVG, then import a local PNG via the file dialog spy, then replace it.
+    p_ui.invoke_select_svg_avatar("char-robot".into());
+    ui_driver::pump(Duration::from_millis(60));
+    assert_eq!(p_ui.get_selected_avatar_key().as_str(), "svg:char-robot");
+
+    let picked_path = src_img.clone();
+    stremio_lightning::plumbing::file_dialog::watch_file(Some(Box::new(move |_, _| {
+        Some(picked_path.clone())
+    })));
+    p_ui.invoke_pick_local_avatar();
+    ui_driver::pump(Duration::from_millis(120));
+    stremio_lightning::plumbing::file_dialog::watch_file(None);
+
+    let key_after = p_ui.get_selected_avatar_key().to_string();
+    assert!(
+        key_after.starts_with("local:"),
+        "expected local avatar key, got {key_after}"
+    );
+    let stored_file = key_after.trim_start_matches("local:");
+    assert!(data_dir.join("avatars").join(stored_file).exists());
+
+    p_ui.invoke_select_svg_avatar("smile-red".into());
+    ui_driver::pump(Duration::from_millis(60));
+    assert!(!data_dir.join("avatars").join(stored_file).exists());
+
+    // Create 5 more profiles to hit the 6-profile limit.
     for i in 2..=6 {
         p_ui.invoke_start_add();
         ui_driver::pump(Duration::from_millis(40));
@@ -85,7 +122,7 @@ fn manage_profiles_crud_limit_search_and_header_scope_work_in_window() {
         "limit message must be visible when 6 profiles exist"
     );
 
-    // Rename Member 2, switch to it, then delete it and verify active profile falls back to primary.
+    // Rename Member 2, switch to it, check Settings search, then delete and verify fallback to primary.
     let second_id = p_ui.get_profiles().row_data(1).unwrap().id.to_string();
     p_ui.invoke_select_profile(second_id.clone().into());
     p_ui.invoke_rename_profile(second_id.clone().into(), "Kids".into());
@@ -95,7 +132,6 @@ fn manage_profiles_crud_limit_search_and_header_scope_work_in_window() {
     assert_eq!(p_ui.get_active_profile_id().as_str(), second_id);
     assert_eq!(p_ui.get_active_profile_name().as_str(), "Kids");
 
-    // Live Settings search indexes profile names and Manage Profiles.
     settings_ui.invoke_search_changed("kids".into());
     ui_driver::pump(Duration::from_millis(40));
     let hits = settings_ui.get_search_results();
@@ -105,7 +141,6 @@ fn manage_profiles_crud_limit_search_and_header_scope_work_in_window() {
     );
     settings_ui.invoke_search_changed("".into());
 
-    // Delete active non-primary profile -> falls back to primary.
     p_ui.invoke_delete_profile(second_id.into());
     ui_driver::pump(Duration::from_millis(60));
     assert_eq!(p_ui.get_profiles().row_count(), 5);

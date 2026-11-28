@@ -1,24 +1,75 @@
 //! Projection from `screens::settings::ProfilesSettingsView` to Slint `ProfilesUi`.
 
-use slint::{ComponentHandle, ModelRc, VecModel};
+use std::path::Path;
 
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
+
+use super::profile_svg::{avatar_key, resolve_avatar, svg_image};
+use super::sync::slint_image;
 use crate::plumbing::images::Images;
+use crate::screens::settings::profile_avatars::{
+    stremio_avatar_url, CHARACTER_SVGS, CLASSIC_SVGS, STREMIO_AVATAR_COUNT,
+};
 use crate::screens::settings::ProfilesSettingsView;
-use crate::{MainWindow, ProfileItem, ProfilesUi};
+use crate::{AvatarOption, MainWindow, ProfileItem, ProfilesUi};
 
-pub(super) fn apply_profiles(window: &MainWindow, view: &ProfilesSettingsView, _images: &Images) {
+fn build_svg_options(items: &[(&str, &str)]) -> ModelRc<AvatarOption> {
+    let rows: Vec<AvatarOption> = items
+        .iter()
+        .map(|(id, label)| {
+            let img = svg_image(id);
+            AvatarOption {
+                id: (*id).into(),
+                label: (*label).into(),
+                key: format!("svg:{id}").into(),
+                stremio_index: -1,
+                has_image: img.is_some(),
+                image: img.unwrap_or_default(),
+            }
+        })
+        .collect();
+    ModelRc::new(VecModel::from(rows))
+}
+
+fn build_stremio_options(images: &Images) -> ModelRc<AvatarOption> {
+    let rows: Vec<AvatarOption> = (0..STREMIO_AVATAR_COUNT)
+        .map(|idx| {
+            let url = stremio_avatar_url(idx);
+            let img = slint_image(images, &url);
+            AvatarOption {
+                id: format!("stremio-{idx}").into(),
+                label: format!("Stremio {}", idx + 1).into(),
+                key: format!("stremio:{idx}").into(),
+                stremio_index: idx as i32,
+                has_image: img.is_some(),
+                image: img.unwrap_or_default(),
+            }
+        })
+        .collect();
+    ModelRc::new(VecModel::from(rows))
+}
+
+pub(super) fn apply_profiles(
+    window: &MainWindow,
+    view: &ProfilesSettingsView,
+    data_dir: &Path,
+    images: &Images,
+) {
     let ui = window.global::<ProfilesUi>();
     let rows: Vec<ProfileItem> = view
         .profiles
         .iter()
-        .map(|p| ProfileItem {
-            id: p.id.clone().into(),
-            name: p.name.clone().into(),
-            is_primary: p.is_primary,
-            is_active: p.is_active,
-            has_pin: p.has_pin,
-            has_avatar: false,
-            avatar: Default::default(),
+        .map(|p| {
+            let img = resolve_avatar(&p.avatar, data_dir, images);
+            ProfileItem {
+                id: p.id.clone().into(),
+                name: p.name.clone().into(),
+                is_primary: p.is_primary,
+                is_active: p.is_active,
+                has_pin: p.has_pin,
+                has_avatar: img.is_some(),
+                avatar: img.unwrap_or_default(),
+            }
         })
         .collect();
     ui.set_profiles(ModelRc::new(VecModel::from(rows)));
@@ -26,12 +77,21 @@ pub(super) fn apply_profiles(window: &MainWindow, view: &ProfilesSettingsView, _
     ui.set_can_add(view.can_add);
     ui.set_at_limit(view.at_limit);
 
+    if ui.get_classic_avatars().row_count() == 0 {
+        ui.set_classic_avatars(build_svg_options(CLASSIC_SVGS));
+        ui.set_character_avatars(build_svg_options(CHARACTER_SVGS));
+    }
+    ui.set_stremio_avatars(build_stremio_options(images));
+
     if let Some(active) = view
         .profiles
         .iter()
         .find(|p| p.id == view.active_profile_id)
     {
+        let img = resolve_avatar(&active.avatar, data_dir, images);
         ui.set_active_profile_name(active.name.clone().into());
+        ui.set_active_has_avatar(img.is_some());
+        ui.set_active_avatar(img.unwrap_or_default());
     }
 
     if !ui.get_add_mode() {
@@ -49,9 +109,13 @@ pub(super) fn apply_profiles(window: &MainWindow, view: &ProfilesSettingsView, _
             } else if ui.get_draft_name().is_empty() {
                 ui.set_draft_name(p.name.clone().into());
             }
+            let img = resolve_avatar(&p.avatar, data_dir, images);
             ui.set_selected_is_primary(p.is_primary);
             ui.set_selected_is_active(p.is_active);
             ui.set_selected_has_pin(p.has_pin);
+            ui.set_selected_has_avatar(img.is_some());
+            ui.set_selected_avatar(img.unwrap_or_default());
+            ui.set_selected_avatar_key(avatar_key(&p.avatar).into());
         }
     }
 }
