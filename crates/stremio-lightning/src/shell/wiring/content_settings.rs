@@ -88,6 +88,7 @@ impl Wiring {
             self.ensure_visible_discover_catalog();
             self.app.board().refresh();
             self.app.discover().refresh();
+            self.app.search().refresh();
         }
         if affects_streams {
             self.app.details().refresh();

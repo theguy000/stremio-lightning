@@ -1,0 +1,136 @@
+// Based on stremio-web (https://github.com/Stremio/stremio-web),
+// Copyright (C) 2017-2024 Smart code 203358507.
+// Layout numbers from HorizontalNavBar/SearchBar/styles.less (.menu-container).
+// Licence basis: ../THIRD_PARTY_NOTICES.md.
+import { SearchUi } from "search.slint";
+import { Theme } from "theme.slint";
+
+component PopupRow inherits Rectangle {
+    in property <string> label;
+    in property <length> rem-size;
+    callback clicked();
+
+    height: 2.25 * root.rem-size;
+    border-radius: 0.75 * root.rem-size;
+    background: row-touch.has-hover ? #1a173e : transparent;
+
+    Text {
+        x: root.rem-size;
+        width: parent.width - 2 * root.rem-size;
+        height: parent.height;
+        text: root.label;
+        font-size: root.rem-size;
+        font-weight: 500;
+        color: Theme.text;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    row-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component SearchPopup inherits Rectangle {
+    in property <length> rem-size: 14px;
+    in property <length> bar-height: 5.5 * 14px;
+
+    property <length> px: root.rem-size / 14;
+
+    TouchArea {
+        x: 0px;
+        y: root.bar-height;
+        width: parent.width;
+        height: parent.height - root.bar-height;
+        clicked => { SearchUi.dismiss-popup(); }
+    }
+
+    Rectangle {
+        x: 6 * root.rem-size + (parent.width - root.rem-size - 9.5 * root.rem-size - 6 * root.rem-size - self.width) / 2;
+        y: 62 * root.px;
+        width: 420 * root.px;
+        height: layout.preferred-height;
+        border-radius: 0.75 * root.rem-size;
+        background: Theme.modal-background;
+        clip: true;
+
+        // Absorb clicks on popup padding so the underlying outside-click TouchArea does not dismiss.
+        TouchArea {}
+
+        layout := VerticalLayout {
+            padding: root.rem-size;
+            spacing: 1.5 * root.rem-size;
+
+            if SearchUi.history.length > 0: VerticalLayout {
+                spacing: 0.25 * root.rem-size;
+
+                Rectangle {
+                    height: 2.2 * root.rem-size;
+
+                    Text {
+                        x: 0px;
+                        y: 0px;
+                        height: 1.2 * root.rem-size;
+                        text: "Search History";
+                        font-size: 0.9 * root.rem-size;
+                        font-weight: 500;
+                        color: Theme.text;
+                        opacity: 0.8;
+                    }
+
+                    Rectangle {
+                        x: parent.width - clear-text.preferred-width;
+                        y: 0px;
+                        width: clear-text.preferred-width;
+                        height: 1.2 * root.rem-size;
+
+                        clear-text := Text {
+                            text: "Clear history";
+                            font-size: 0.9 * root.rem-size;
+                            font-weight: 500;
+                            color: Theme.text;
+                            opacity: clear-touch.has-hover ? 0.48 : 0.8;
+                        }
+
+                        clear-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { SearchUi.clear-history(); }
+                        }
+                    }
+                }
+
+                for item in SearchUi.history: PopupRow {
+                    label: item;
+                    rem-size: root.rem-size;
+                    clicked => { SearchUi.pick-history(item); }
+                }
+            }
+
+            if SearchUi.suggestions.length > 0: VerticalLayout {
+                spacing: 0.25 * root.rem-size;
+
+                Rectangle {
+                    height: 2.2 * root.rem-size;
+
+                    Text {
+                        x: 0px;
+                        y: 0px;
+                        height: 1.2 * root.rem-size;
+                        text: "Search Suggestions";
+                        font-size: 0.9 * root.rem-size;
+                        font-weight: 500;
+                        color: Theme.text;
+                        opacity: 0.8;
+                    }
+                }
+
+                for item in SearchUi.suggestions: PopupRow {
+                    label: item;
+                    rem-size: root.rem-size;
+                    clicked => { SearchUi.pick-suggestion(item); }
+                }
+            }
+        }
+    }
+}

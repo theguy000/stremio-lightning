@@ -7,7 +7,9 @@ use slint::ComponentHandle;
 use winit::keyboard::{Key, ModifiersState, NamedKey};
 
 use crate::app::App;
-use crate::{AddonsUi, AuthUi, CalendarUi, MainWindow, Section, SettingsUi, ShellModalsUi};
+use crate::{
+    AddonsUi, AuthUi, CalendarUi, MainWindow, SearchUi, Section, SettingsUi, ShellModalsUi,
+};
 
 const ZOOM_STEPS: [i32; 5] = [75, 100, 125, 150, 175];
 
@@ -111,9 +113,15 @@ pub(crate) fn any_modal_open(window: &MainWindow) -> bool {
         || window.get_share_open()
         || window.global::<AuthUi>().get_open()
         || window.global::<AddonsUi>().get_add_open()
+        || window.global::<SearchUi>().get_popup_open()
 }
 
 pub(crate) fn close_top_modal(window: &MainWindow) -> bool {
+    let search = window.global::<SearchUi>();
+    if search.get_popup_open() {
+        search.set_popup_open(false);
+        return true;
+    }
     let modals = window.global::<ShellModalsUi>();
     if modals.get_shortcuts_open() {
         modals.set_shortcuts_open(false);
