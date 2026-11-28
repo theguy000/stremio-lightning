@@ -1,0 +1,182 @@
+// Settings -> Manage Profiles page matching Stremio Web layout with local scope.
+import { Theme } from "../theme.slint";
+import { SettingsGroup, SettingsPageHeader, SettingsRow, SettingsRowButton } from "primitives.slint";
+import { ProfileStrip } from "profiles-strip.slint";
+import { ProfilesUi } from "profiles-types.slint";
+
+export component ManageProfilesPage inherits VerticalLayout {
+    in property <length> rem-size;
+    alignment: start;
+    spacing: 0px;
+
+    SettingsPageHeader {
+        title: "Manage Profiles";
+        scope: "Applies to this account locally";
+        rem-size: root.rem-size;
+    }
+
+    ProfileStrip {
+        rem-size: root.rem-size;
+    }
+
+    SettingsGroup {
+        title: ProfilesUi.add-mode ? "New profile" : "Name and avatar";
+        rem-size: root.rem-size;
+        padded: true;
+
+        VerticalLayout {
+            spacing: 1 * root.rem-size;
+
+            HorizontalLayout {
+                spacing: 1.25 * root.rem-size;
+                alignment: start;
+
+                Rectangle {
+                    width: 5 * root.rem-size;
+                    height: 5 * root.rem-size;
+                    border-radius: 2.5 * root.rem-size;
+                    border-width: 2px;
+                    border-color: Theme.accent;
+                    background: Theme.avatar;
+                    clip: true;
+
+                    if ProfilesUi.selected-has-avatar: Image {
+                        width: parent.width;
+                        height: parent.height;
+                        source: ProfilesUi.selected-avatar;
+                        image-fit: cover;
+                    }
+                    if !ProfilesUi.selected-has-avatar: Image {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: 2.4 * root.rem-size;
+                        height: 2.4 * root.rem-size;
+                        source: @image-url("../icons/person-outline.svg");
+                        colorize: #ffffff;
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 0.4 * root.rem-size;
+
+                    Text {
+                        text: "Profile name";
+                        font-size: 0.875 * root.rem-size;
+                        color: Theme.text;
+                        opacity: 0.6;
+                    }
+
+                    Rectangle {
+                        height: 3 * root.rem-size;
+                        border-radius: 1.5 * root.rem-size;
+                        background: Theme.overlay;
+                        border-width: 2px;
+                        border-color: name-in.has-focus ? Theme.text : transparent;
+
+                        if ProfilesUi.draft-name == "": Text {
+                            x: 1.25 * root.rem-size;
+                            width: parent.width - 2.5 * root.rem-size;
+                            height: parent.height;
+                            vertical-alignment: center;
+                            text: "Profile name";
+                            font-size: 0.95 * root.rem-size;
+                            color: Theme.placeholder;
+                        }
+
+                        name-in := TextInput {
+                            x: 1.25 * root.rem-size;
+                            width: parent.width - 2.5 * root.rem-size;
+                            height: parent.height;
+                            vertical-alignment: center;
+                            single-line: true;
+                            font-size: 0.95 * root.rem-size;
+                            color: Theme.text;
+                            text <=> ProfilesUi.draft-name;
+                            accepted => {
+                                if (ProfilesUi.add-mode) {
+                                    ProfilesUi.create-profile(self.text);
+                                } else {
+                                    ProfilesUi.rename-profile(ProfilesUi.selected-id, self.text);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if !ProfilesUi.add-mode: HorizontalLayout {
+                alignment: end;
+                spacing: 0.75 * root.rem-size;
+
+                SettingsRowButton {
+                    rem-size: root.rem-size;
+                    label: "Save name";
+                    clicked => { ProfilesUi.rename-profile(ProfilesUi.selected-id, ProfilesUi.draft-name); }
+                }
+
+                if !ProfilesUi.selected-is-active: SettingsRowButton {
+                    rem-size: root.rem-size;
+                    label: "Switch Profile";
+                    clicked => { ProfilesUi.switch-profile(ProfilesUi.selected-id); }
+                }
+            }
+        }
+    }
+
+    if ProfilesUi.add-mode: HorizontalLayout {
+        padding-top: 1.25 * root.rem-size;
+        alignment: end;
+        SettingsRowButton {
+            rem-size: root.rem-size;
+            label: "Add profile";
+            variant: "primary";
+            icon: @image-url("../icons/add.svg");
+            has-icon: true;
+            clicked => { ProfilesUi.create-profile(ProfilesUi.draft-name); }
+        }
+    }
+
+    if !ProfilesUi.add-mode && !ProfilesUi.selected-is-primary: SettingsGroup {
+        rem-size: root.rem-size;
+        danger-space: true;
+
+        if !ProfilesUi.delete-confirm: SettingsRow {
+            rem-size: root.rem-size;
+            label: "Delete profile";
+            description: "Removes this local profile from this device.";
+            first: true;
+            last: true;
+            SettingsRowButton {
+                rem-size: root.rem-size;
+                label: "Delete profile";
+                icon: @image-url("../icons/bin.svg");
+                has-icon: true;
+                variant: "danger";
+                clicked => { ProfilesUi.delete-confirm = true; }
+            }
+        }
+
+        if ProfilesUi.delete-confirm: SettingsRow {
+            rem-size: root.rem-size;
+            label: "Are you sure you want to delete this profile?";
+            first: true;
+            last: true;
+            HorizontalLayout {
+                spacing: 0.5 * root.rem-size;
+                SettingsRowButton {
+                    rem-size: root.rem-size;
+                    label: "Cancel";
+                    clicked => { ProfilesUi.delete-confirm = false; }
+                }
+                SettingsRowButton {
+                    rem-size: root.rem-size;
+                    label: "Delete profile";
+                    variant: "danger";
+                    clicked => { ProfilesUi.delete-profile(ProfilesUi.selected-id); }
+                }
+            }
+        }
+    }
+}

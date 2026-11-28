@@ -12,6 +12,7 @@ pub mod cache_root;
 pub mod content;
 pub mod content_filter;
 mod options;
+pub mod profiles;
 pub mod search;
 pub mod streaming;
 mod tables;
@@ -25,7 +26,8 @@ pub use crate::plumbing::local_settings::LocalExtras;
 pub use crate::plumbing::player::PlayerConfig;
 pub use cache_root::CacheRootView;
 pub use content::ContentSettingsView;
-pub use search::{search as search_settings, SearchHit};
+pub use profiles::ProfilesSettingsView;
+pub use search::{search as search_settings, search_with_profiles, SearchHit};
 pub use streaming::{ServerUrlEntry, StreamingView};
 
 #[derive(Clone, Default)]
@@ -75,6 +77,7 @@ pub struct Data {
     pub mpv_config_path: String,
     pub spotlight: crate::screens::board::SpotlightSettingsView,
     pub content: ContentSettingsView,
+    pub profiles: ProfilesSettingsView,
     pub wrap_streams: bool,
 }
 
@@ -170,6 +173,8 @@ fn data_from_profile(profile: &Profile, extras: &LocalExtras) -> Data {
         ],
     };
 
+    let profiles = profiles::project(&extras.profiles, &user_id, &user_email, logged_in);
+
     Data {
         user_id,
         user_email,
@@ -217,6 +222,7 @@ fn data_from_profile(profile: &Profile, extras: &LocalExtras) -> Data {
         mpv_config_path,
         spotlight: Default::default(),
         content: Default::default(),
+        profiles,
         wrap_streams: extras.wrap_streams,
     }
 }
@@ -225,5 +231,7 @@ fn data_from_profile(profile: &Profile, extras: &LocalExtras) -> Data {
 mod content_discover_tests;
 #[cfg(test)]
 mod content_tests;
+#[cfg(test)]
+mod profiles_tests;
 #[cfg(test)]
 mod tests;

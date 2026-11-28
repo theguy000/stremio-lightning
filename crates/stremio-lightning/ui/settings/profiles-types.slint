@@ -1,0 +1,37 @@
+// Shared Manage Profiles data structs and Slint global (ADR 0003).
+
+export struct ProfileItem {
+    id: string,
+    name: string,
+    is-primary: bool,
+    is-active: bool,
+    has-pin: bool,
+    has-avatar: bool,
+    avatar: image,
+}
+
+export global ProfilesUi {
+    in-out property <[ProfileItem]> profiles;
+    in-out property <string> active-profile-id: "primary";
+    in-out property <string> active-profile-name: "Admin";
+    in-out property <bool> active-has-avatar: false;
+    in-out property <image> active-avatar;
+    in-out property <string> selected-id: "primary";
+    in-out property <bool> add-mode: false;
+    in-out property <bool> can-add: true;
+    in-out property <bool> at-limit: false;
+    in-out property <string> draft-name: "";
+    in-out property <bool> selected-is-primary: true;
+    in-out property <bool> selected-is-active: true;
+    in-out property <bool> selected-has-pin: false;
+    in-out property <bool> selected-has-avatar: false;
+    in-out property <image> selected-avatar;
+    in-out property <bool> delete-confirm: false;
+
+    callback select-profile(string);
+    callback start-add();
+    callback create-profile(string) -> bool;
+    callback rename-profile(string, string);
+    callback switch-profile(string);
+    callback delete-profile(string);
+}

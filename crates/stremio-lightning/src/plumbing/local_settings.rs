@@ -6,6 +6,11 @@ use std::path::Path;
 
 use serde_json::Value;
 
+pub use super::profile_store::{
+    AccountProfiles, LocalProfile, LocalProfileAvatar, ProfilesSettings, DEFAULT_AVATAR_SVG_ID,
+    MAX_PROFILES, MAX_PROFILE_NAME_LEN,
+};
+
 /// Stable identity of an addon catalog (mirrors `stremio-core` `ResourceRequest`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -84,6 +89,8 @@ pub struct LocalExtras {
     pub spotlight: SpotlightConfig,
     #[serde(default)]
     pub content: ContentSettings,
+    #[serde(default)]
+    pub profiles: ProfilesSettings,
 }
 
 fn yes() -> bool {
@@ -101,6 +108,7 @@ impl Default for LocalExtras {
             mpv_config_path: None,
             spotlight: SpotlightConfig::default(),
             content: ContentSettings::default(),
+            profiles: ProfilesSettings::default(),
         }
     }
 }

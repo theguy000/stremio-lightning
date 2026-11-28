@@ -9,6 +9,7 @@ mod content_settings;
 mod details_player;
 mod mods;
 mod mods_logs;
+mod profiles;
 mod settings;
 pub(crate) mod spotlight;
 pub(crate) mod sync;

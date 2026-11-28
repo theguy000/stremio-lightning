@@ -1,0 +1,171 @@
+// Horizontal profile selector strip matching Stremio Web ProfileStrip.
+import { Theme } from "../theme.slint";
+import { ProfileItem, ProfilesUi } from "profiles-types.slint";
+
+component ProfileCard inherits Rectangle {
+    in property <length> rem-size;
+    in property <ProfileItem> profile;
+    in property <bool> selected: false;
+    callback clicked();
+
+    width: 8 * root.rem-size;
+    border-radius: 1.25 * root.rem-size;
+    background: (root.selected || t.has-hover) ? Theme.overlay : transparent;
+    border-width: root.selected ? 2px : 0px;
+    border-color: root.selected ? Theme.accent : transparent;
+    animate background { duration: 120ms; easing: ease-out; }
+
+    t := TouchArea {
+        mouse-cursor: pointer;
+        accessible-role: button;
+        accessible-label: root.profile.name;
+        clicked => { root.clicked(); }
+    }
+
+    VerticalLayout {
+        padding-top: 1 * root.rem-size;
+        padding-bottom: 1 * root.rem-size;
+        padding-left: 0.5 * root.rem-size;
+        padding-right: 0.5 * root.rem-size;
+        spacing: 0.5 * root.rem-size;
+        alignment: start;
+
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 4.25 * root.rem-size;
+                height: 4.25 * root.rem-size;
+                border-radius: 2.125 * root.rem-size;
+                border-width: 2px;
+                border-color: root.profile.is-active ? Theme.accent : Theme.overlay-hover;
+                background: Theme.avatar;
+                clip: true;
+
+                if root.profile.has-avatar: Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: root.profile.avatar;
+                    image-fit: cover;
+                }
+                if !root.profile.has-avatar: Image {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 2.1 * root.rem-size;
+                    height: 2.1 * root.rem-size;
+                    source: @image-url("../icons/person-outline.svg");
+                    colorize: #ffffff;
+                }
+            }
+        }
+
+        Text {
+            text: root.profile.name;
+            font-size: 0.95 * root.rem-size;
+            font-weight: root.selected ? 600 : 500;
+            color: Theme.text;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: 0.35 * root.rem-size;
+            if root.profile.is-primary: Text {
+                text: "Admin";
+                font-size: 0.75 * root.rem-size;
+                font-weight: 600;
+                color: Theme.accent;
+            }
+            if !root.profile.is-primary && root.profile.is-active: Text {
+                text: "Active";
+                font-size: 0.75 * root.rem-size;
+                font-weight: 600;
+                color: Theme.accent-green;
+            }
+            if root.profile.has-pin: Text {
+                text: "PIN";
+                font-size: 0.7 * root.rem-size;
+                font-weight: 600;
+                color: Theme.text;
+                opacity: 0.65;
+            }
+        }
+    }
+}
+
+export component ProfileStrip inherits VerticalLayout {
+    in property <length> rem-size;
+    spacing: 0.75 * root.rem-size;
+    padding-top: 1.25 * root.rem-size;
+
+    HorizontalLayout {
+        spacing: 0.5 * root.rem-size;
+        alignment: start;
+
+        for item in ProfilesUi.profiles: ProfileCard {
+            rem-size: root.rem-size;
+            profile: item;
+            selected: !ProfilesUi.add-mode && ProfilesUi.selected-id == item.id;
+            clicked => { ProfilesUi.select-profile(item.id); }
+        }
+
+        if ProfilesUi.can-add: Rectangle {
+            width: 8 * root.rem-size;
+            border-radius: 1.25 * root.rem-size;
+            background: (ProfilesUi.add-mode || add-t.has-hover) ? Theme.overlay : transparent;
+            border-width: ProfilesUi.add-mode ? 2px : 0px;
+            border-color: ProfilesUi.add-mode ? Theme.accent : transparent;
+
+            add-t := TouchArea {
+                mouse-cursor: pointer;
+                accessible-role: button;
+                accessible-label: "Add profile";
+                clicked => { ProfilesUi.start-add(); }
+            }
+
+            VerticalLayout {
+                padding-top: 1 * root.rem-size;
+                padding-bottom: 1 * root.rem-size;
+                padding-left: 0.5 * root.rem-size;
+                padding-right: 0.5 * root.rem-size;
+                spacing: 0.5 * root.rem-size;
+                alignment: start;
+
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 4.25 * root.rem-size;
+                        height: 4.25 * root.rem-size;
+                        border-radius: 2.125 * root.rem-size;
+                        background: Theme.overlay;
+                        Image {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            width: 1.75 * root.rem-size;
+                            height: 1.75 * root.rem-size;
+                            source: @image-url("../icons/add.svg");
+                            colorize: Theme.text;
+                        }
+                    }
+                }
+
+                Text {
+                    text: "Add profile";
+                    font-size: 0.95 * root.rem-size;
+                    font-weight: ProfilesUi.add-mode ? 600 : 500;
+                    color: Theme.text;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+
+    if ProfilesUi.at-limit: Text {
+        text: "You have reached your limit of 6 profiles. Delete one to add another.";
+        font-size: 0.9 * root.rem-size;
+        color: Theme.text;
+        opacity: 0.65;
+        wrap: word-wrap;
+    }
+}
