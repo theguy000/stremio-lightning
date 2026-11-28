@@ -3,6 +3,7 @@
 // Layout numbers translated by hand from src/components/MetaItem/styles.less.
 // Licence basis: ../../THIRD_PARTY_NOTICES.md.
 import { ClassStyles } from "../class-styles.slint";
+import { PosterFallback } from "poster-fallback.slint";
 import { Theme } from "../theme.slint";
 import { CardMenuOption, DismissOverlayButton, MenuOverlayButton, NewVideosBadge, PlayOverlayButton, PosterProgressBar, WatchedBadge } from "meta-item-overlays.slint";
 
@@ -98,6 +99,7 @@ export component MetaItem inherits Rectangle {
             opacity: ClassStyles.opacity-or(ClassStyles.poster-container, 1.0);
             visible: !ClassStyles.poster-container.hidden;
 
+            if !root.card.has-poster: PosterFallback { kind: root.card.kind; x: parent.width * 0.25; y: parent.height * 0.3; width: parent.width * 0.5; height: parent.height * 0.4; }
             if root.card.has-poster && !(root.selected || root.is-hovered) && root.poster-shape-ratio == 1.464: poster-image := Image {
                 source: root.card.poster;
                 x: 0px;

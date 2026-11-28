@@ -22,7 +22,6 @@ pub(super) fn wire(window: &MainWindow, wiring: &Wiring) {
             wiring.app.search().set_input(query.clone());
             let Some(window) = weak.upgrade() else { return };
             let ui = window.global::<SearchUi>();
-            ui.set_query(text);
             ui.set_popup_open(true);
             actions::ensure_local_search_loaded(wiring.app.runtime());
             debounce.stop();
@@ -163,7 +162,9 @@ fn run_search(weak: &slint::Weak<MainWindow>, wiring: &Wiring, raw: &str) {
     wiring.app.search().set_input(trimmed.clone());
     if let Some(window) = weak.upgrade() {
         let ui = window.global::<SearchUi>();
-        ui.set_query(trimmed.into());
+        if ui.get_query().as_str() != trimmed {
+            ui.set_query(trimmed.into());
+        }
         ui.set_popup_open(false);
         window.set_details_open(false);
         window.set_search_scroll(0.0);
