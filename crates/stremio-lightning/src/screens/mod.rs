@@ -19,6 +19,7 @@ pub mod library;
 pub mod mods;
 pub mod player;
 mod preview;
+pub mod search;
 pub mod settings;
 pub mod videos;
 

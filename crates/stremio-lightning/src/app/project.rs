@@ -7,7 +7,9 @@ use std::sync::Arc;
 use super::store::AppStore;
 use super::{BoardData, ScreenMask};
 use crate::plumbing::theme::store as theme_store;
-use crate::screens::{addons, board, calendar, details, discover, library, mods, player, settings};
+use crate::screens::{
+    addons, board, calendar, details, discover, library, mods, player, search, settings,
+};
 
 impl AppStore {
     /// Rebuilds the requested `mask` of screens from `stremio-core`'s model, clearing their
@@ -60,6 +62,14 @@ impl AppStore {
             let extras = self.local_extras.lock().unwrap().clone();
             Arc::new(settings::data(&model, &extras))
         });
+        let search_data = mask.contains(ScreenMask::SEARCH).then(|| {
+            let extras = self.local_extras.lock().unwrap().clone();
+            Arc::new(search::data_with_extras(&model, &extras))
+        });
+        let search_popup_data = mask.contains(ScreenMask::SEARCH_POPUP).then(|| {
+            let input = self.search_input.lock().unwrap().clone();
+            Arc::new(search::popup_data(&model, &input))
+        });
         let player_data = mask.contains(ScreenMask::PLAYER).then(|| {
             let mut p = player::data(
                 &model,
@@ -102,6 +112,12 @@ impl AppStore {
         }
         if let Some(set) = settings_data {
             slot.settings = set;
+        }
+        if let Some(s) = search_data {
+            slot.search = s;
+        }
+        if let Some(sp) = search_popup_data {
+            slot.search_popup = sp;
         }
         if let Some(mut p) = player_data {
             if library_blank && slot.player.episodes.iter().any(|e| e.watched) {

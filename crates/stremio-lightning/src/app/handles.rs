@@ -8,7 +8,9 @@ use std::sync::Arc;
 
 use super::store::AppStore;
 use super::{ActiveScreen, BoardData, GridReport, ScreenMask};
-use crate::screens::{addons, board, calendar, details, discover, library, player, settings};
+use crate::screens::{
+    addons, board, calendar, details, discover, library, player, search, settings,
+};
 
 pub struct ViewportHandle<'a>(pub(crate) &'a Arc<AppStore>);
 impl<'a> ViewportHandle<'a> {
@@ -224,5 +226,36 @@ impl<'a> SettingsHandle<'a> {
         self.0.materialize(ScreenMask::SETTINGS);
         self.0.mark_dirty(ScreenMask::SETTINGS);
         self.0.snapshot.lock().unwrap().settings.clone()
+    }
+}
+
+pub struct SearchHandle<'a>(pub(crate) &'a Arc<AppStore>);
+impl<'a> SearchHandle<'a> {
+    pub fn view(&self) -> Arc<search::Data> {
+        self.0.materialize_if_stale(ScreenMask::SEARCH);
+        self.0.snapshot.lock().unwrap().search.clone()
+    }
+
+    pub fn popup_view(&self) -> Arc<search::PopupData> {
+        self.0.materialize_if_stale(ScreenMask::SEARCH_POPUP);
+        self.0.snapshot.lock().unwrap().search_popup.clone()
+    }
+
+    pub fn set_input(&self, input: String) {
+        *self.0.search_input.lock().unwrap() = input;
+        self.0.materialize(ScreenMask::SEARCH_POPUP);
+        self.0.mark_dirty(ScreenMask::SEARCH_POPUP);
+    }
+
+    pub fn refresh(&self) -> Arc<search::Data> {
+        self.0.materialize(ScreenMask::SEARCH);
+        self.0.mark_dirty(ScreenMask::SEARCH);
+        self.0.snapshot.lock().unwrap().search.clone()
+    }
+
+    pub fn refresh_popup(&self) -> Arc<search::PopupData> {
+        self.0.materialize(ScreenMask::SEARCH_POPUP);
+        self.0.mark_dirty(ScreenMask::SEARCH_POPUP);
+        self.0.snapshot.lock().unwrap().search_popup.clone()
     }
 }

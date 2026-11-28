@@ -64,6 +64,8 @@ fn model_with_library(items: Vec<LibraryItem>) -> app::AppModel {
         ),
         continue_watching_preview,
         board: Default::default(),
+        search: Default::default(),
+        local_search: Default::default(),
         calendar: Default::default(),
         discover,
         library: library_with_filters,

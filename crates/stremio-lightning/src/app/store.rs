@@ -6,21 +6,21 @@ use std::sync::atomic::{AtomicU16, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use futures::channel::mpsc::Receiver;
-use stremio_core::runtime::msg::{Action, ActionCatalogsWithExtra};
-use stremio_core::runtime::{Env, RuntimeAction, RuntimeEvent};
+use stremio_core::runtime::{Env, RuntimeEvent};
 use stremio_core::types::profile::Profile;
 
+use super::catalog_sync::load_search_history;
 use super::images::{shown_images, snapshot_images};
 use super::{
     ActiveScreen, AppModel, AppModelField, AppNotice, AppRuntime, ArmedMod, BoardCatalogRange,
-    GridReport, ScreenMask, Snapshot,
+    GridReport, ScreenMask, SearchCatalogRange, Snapshot,
 };
 use crate::plumbing::env::AppEnv;
 use crate::plumbing::images::Images;
 use crate::plumbing::local_settings::{self, LocalExtras};
 use crate::plumbing::logs::Logs;
 use crate::plumbing::theme::store::{self as theme_store, InstalledTheme};
-use crate::screens::{auth, board, calendar, details, discover, mods, player, settings};
+use crate::screens::{auth, board, calendar, details, discover, mods, player, search, settings};
 
 pub(crate) type Observer = Arc<dyn Fn(AppNotice) + Send + Sync>;
 
@@ -59,6 +59,8 @@ pub(crate) struct AppStore {
     pub(crate) mods_armed: Mutex<Option<ArmedMod>>,
 
     pub(crate) board_catalogs: Mutex<Option<BoardCatalogRange>>,
+    pub(crate) search_catalogs: Mutex<Option<SearchCatalogRange>>,
+    pub(crate) search_input: Mutex<String>,
     pub(crate) calendar_library: Mutex<Option<calendar::LibrarySignature>>,
     pub(crate) auth: auth::Generation,
 }
@@ -78,7 +80,8 @@ impl AppStore {
             ))
             .map_err(|e| e.message())?
             .unwrap_or_default();
-        let (runtime, events) = super::build::runtime(profile);
+        let search_history = load_search_history(tokio, profile.uid());
+        let (runtime, events) = super::build::runtime_with_history(profile, search_history);
         let runtime = Arc::new(runtime);
         let images = tokio.block_on(async { Images::default() });
         let mut extras = LocalExtras::load(&data_dir);
@@ -92,6 +95,7 @@ impl AppStore {
         let mut initial = Snapshot::default();
         if let Ok(model) = runtime.model() {
             initial.settings = Arc::new(settings::data(&model, &extras));
+            initial.search_popup = Arc::new(search::popup_data(&model, ""));
         }
         initial.mods = Arc::new(mods::data(
             &theme_store::themes_dir(&data_dir),
@@ -129,6 +133,8 @@ impl AppStore {
             mods_export: Mutex::new(None),
             mods_armed: Mutex::new(None),
             board_catalogs: Mutex::new(None),
+            search_catalogs: Mutex::new(None),
+            search_input: Mutex::new(String::new()),
             calendar_library: Mutex::new(None),
             auth: auth::Generation::default(),
         });
@@ -188,6 +194,7 @@ impl AppStore {
 
     pub(crate) fn on_new_state(self: &Arc<Self>, fields: &[AppModelField]) {
         self.sync_board_catalogs();
+        self.sync_search_catalogs();
         if self
             .runtime
             .model()
@@ -197,13 +204,12 @@ impl AppStore {
         }
         let affected = ScreenMask::from_fields(fields);
         let active = *self.active_screen.lock().unwrap();
-        // Eager screens: active tab + Player (detects stream open/close) + Settings (logged_in &
-        // player config) + Board (home) + Details when MetaDetails itself changed.
         let mut eager = active
             .mask()
             .union(ScreenMask::PLAYER)
             .union(ScreenMask::SETTINGS)
-            .union(ScreenMask::BOARD);
+            .union(ScreenMask::BOARD)
+            .union(ScreenMask::SEARCH_POPUP);
         if affected.contains(ScreenMask::DETAILS) {
             eager = eager.union(ScreenMask::DETAILS);
         }
@@ -267,33 +273,5 @@ impl AppStore {
             }
             store.mark_dirty(dirty);
         });
-    }
-
-    fn sync_board_catalogs(&self) {
-        let Ok(model) = self.runtime.model() else {
-            return;
-        };
-        let ids: Vec<String> = model
-            .ctx
-            .profile
-            .addons
-            .iter()
-            .map(|a| a.manifest.id.clone())
-            .collect();
-        let count = model.board.catalogs.len();
-        drop(model);
-        let sig = (ids, count);
-        let mut known = self.board_catalogs.lock().unwrap();
-        if known.as_ref() == Some(&sig) {
-            return;
-        }
-        *known = Some(sig);
-        drop(known);
-        if count > 0 {
-            self.runtime.dispatch(RuntimeAction {
-                field: None,
-                action: Action::CatalogsWithExtra(ActionCatalogsWithExtra::LoadRange(0..count)),
-            });
-        }
     }
 }
