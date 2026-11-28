@@ -142,16 +142,18 @@ export component BoardSpotlight inherits Rectangle {
     }
 
     // Bottom fade into Continue Watching and page background (matches Spotlight.less 68% -> 100% ramp).
+    // Extend past parent.height (clipped by root) so subpixel rounding never exposes a 1px backdrop sliver.
     Rectangle {
         x: 0px;
         y: parent.height * 0.56;
         width: parent.width;
-        height: parent.height * 0.44;
+        height: parent.height - self.y + 2px;
         background: @linear-gradient(
             180deg,
             root.fade-base.with-alpha(0.0) 0%,
-            root.fade-base.with-alpha(0.45) 46%,
-            root.fade-base.with-alpha(0.86) 78%,
+            root.fade-base.with-alpha(0.45) 45%,
+            root.fade-base.with-alpha(0.86) 76%,
+            root.fade-base 96%,
             root.fade-base 100%
         );
     }

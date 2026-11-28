@@ -246,10 +246,10 @@ export component BoardContent inherits Rectangle {
         // Seamless dissolve below hero-height behind Continue Watching into Theme.page-background.
         if BoardUi.spotlight.length > 0: Rectangle {
             x: 0px;
-            y: root.hero-height;
+            y: root.hero-height - 2px;
             width: parent.width;
-            height: 3.5 * root.rem-size;
-            background: @linear-gradient(180deg, root.fade-base 0%, root.fade-base.with-alpha(0.0) 100%);
+            height: 3.5 * root.rem-size + 2px;
+            background: @linear-gradient(180deg, root.fade-base 0%, root.fade-base 5%, root.fade-base.with-alpha(0.0) 100%);
         }
 
         board-rows := VerticalLayout {
