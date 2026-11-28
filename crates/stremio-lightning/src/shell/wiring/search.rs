@@ -43,19 +43,31 @@ pub(super) fn wire(window: &MainWindow, wiring: &Wiring) {
     {
         let wiring = wiring.clone();
         let weak = window.as_weak();
-        ui.on_submit(move |text| run_search(&weak, &wiring, text.as_str()));
+        let debounce = debounce.clone();
+        ui.on_submit(move |text| {
+            debounce.stop();
+            run_search(&weak, &wiring, text.as_str());
+        });
     }
 
     {
         let wiring = wiring.clone();
         let weak = window.as_weak();
-        ui.on_pick_history(move |text| run_search(&weak, &wiring, text.as_str()));
+        let debounce = debounce.clone();
+        ui.on_pick_history(move |text| {
+            debounce.stop();
+            run_search(&weak, &wiring, text.as_str());
+        });
     }
 
     {
         let wiring = wiring.clone();
         let weak = window.as_weak();
-        ui.on_pick_suggestion(move |text| run_search(&weak, &wiring, text.as_str()));
+        let debounce = debounce.clone();
+        ui.on_pick_suggestion(move |text| {
+            debounce.stop();
+            run_search(&weak, &wiring, text.as_str());
+        });
     }
 
     {
@@ -105,8 +117,15 @@ pub(super) fn wire(window: &MainWindow, wiring: &Wiring) {
 
     {
         let wiring = wiring.clone();
+        let weak = window.as_weak();
         ui.on_clear_history(move || {
             actions::clear_history(wiring.app.runtime());
+            if let Some(window) = weak.upgrade() {
+                let ui = window.global::<SearchUi>();
+                if slint::Model::row_count(&ui.get_suggestions()) == 0 {
+                    ui.set_popup_open(false);
+                }
+            }
         });
     }
 

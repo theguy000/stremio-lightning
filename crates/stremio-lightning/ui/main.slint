@@ -251,6 +251,7 @@ export component MainWindow inherits Window {
         width: parent.width;
         show-search: root.section != Section.addons && !root.details-open;
         search-active: root.section == Section.search;
+        search-popup-open: SearchUi.popup-open;
         search-query <=> SearchUi.query;
         show-back: root.details-open;
         show-wrap: root.details-open;

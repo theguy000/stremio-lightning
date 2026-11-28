@@ -133,7 +133,7 @@ impl Wiring {
                     self.dispatch_discover(request);
                 }
             }
-            let catalogs = tab == "board" || tab == "discover";
+            let catalogs = tab == "board" || tab == "discover" || tab == "search";
             self.refresh_content(catalogs, tab == "streams");
         }
     }
@@ -148,7 +148,9 @@ impl Wiring {
             ok
         };
         if changed {
-            let catalogs = id.starts_with("board|") || id.starts_with("discover|");
+            let catalogs = id.starts_with("board|")
+                || id.starts_with("discover|")
+                || id.starts_with("search|");
             self.refresh_content(catalogs, id.starts_with("streams|"));
         }
     }
@@ -160,7 +162,8 @@ impl Wiring {
             content_filter::set_item_title(&mut extras.content, &id, next);
             extras.save(self.app.data_dir());
         }
-        let catalogs = id.starts_with("board|") || id.starts_with("discover|");
+        let catalogs =
+            id.starts_with("board|") || id.starts_with("discover|") || id.starts_with("search|");
         self.refresh_content(catalogs, id.starts_with("streams|"));
     }
 

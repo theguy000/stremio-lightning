@@ -205,7 +205,7 @@ fn sync_board_rows(window: &MainWindow, rows: &[board::Row], images: &Images) {
                     menu: row.menu,
                     loading: false,
                     error: slint::SharedString::default(),
-                    can_see_all: true,
+                    can_see_all: false,
                     cards,
                 }
             })

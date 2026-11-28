@@ -9,6 +9,7 @@ component SearchBar inherits Rectangle {
     in property <length> rem-size: 14px;
     in-out property <string> query;
     in property <bool> active: false;
+    in property <bool> popup-open: false;
     callback query-changed(string);
     callback submit(string);
     callback clear-query();
@@ -46,7 +47,7 @@ component SearchBar inherits Rectangle {
                 }
             }
         }
-        if !root.active: TouchArea {
+        if !root.active || !root.popup-open: TouchArea {
             x: 0px;
             y: 0px;
             width: 354 * root.px;
@@ -84,10 +85,14 @@ component SearchBar inherits Rectangle {
                 opacity: ClassStyles.icon.has-color ? 0.6 : 1.0;
                 visible: !ClassStyles.icon.hidden;
             }
-            if root.query != "": TouchArea {
-                mouse-cursor: pointer;
+            TouchArea {
+                mouse-cursor: root.query != "" ? pointer : text;
                 clicked => {
-                    root.clear-query();
+                    if (root.query != "") {
+                        root.clear-query();
+                    } else {
+                        root.focus-bar();
+                    }
                     search-input.focus();
                 }
             }
@@ -135,6 +140,7 @@ export component HorizontalNavBar inherits Rectangle {
     in property <length> rem-size: 14px;
     in property <bool> show-search: true;
     in property <bool> search-active: false;
+    in property <bool> search-popup-open: false;
     in-out property <string> search-query;
     in property <bool> show-back: false;
     in property <bool> bare: false;
@@ -213,6 +219,7 @@ export component HorizontalNavBar inherits Rectangle {
             rem-size: root.rem-size;
             query <=> root.search-query;
             active: root.search-active;
+            popup-open: root.search-popup-open;
             x: 6 * root.rem-size + (root.width - root.rem-size - 9.5 * root.rem-size - 6 * root.rem-size - self.width) / 2;
             y: 16 * root.px;
             query-changed(text) => { root.search-changed(text); }

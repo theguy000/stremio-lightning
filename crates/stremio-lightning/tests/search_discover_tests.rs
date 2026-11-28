@@ -21,8 +21,10 @@ fn discover_see_all_exempts_search_extra_from_hidden() {
             "catalogs": [{ "id": "c1", "type": "movie", "name": "Alpha", "extra": [{ "name": SEARCH_EXTRA_NAME, "isRequired": false }] }]
         }
     })).unwrap();
-    let mut profile = Profile::default();
-    profile.addons = vec![addon];
+    let profile = Profile {
+        addons: vec![addon],
+        ..Default::default()
+    };
     let (runtime, _events) = build::runtime(profile);
     let mut model = runtime.model().unwrap().clone();
     let req = ResourceRequest {

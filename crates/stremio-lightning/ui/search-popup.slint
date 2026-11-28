@@ -37,6 +37,8 @@ export component SearchPopup inherits Rectangle {
     in property <length> bar-height: 5.5 * 14px;
 
     property <length> px: root.rem-size / 14;
+    property <length> bar-w: 420 * root.px;
+    property <length> bar-x: 6 * root.rem-size + (root.width - root.rem-size - 9.5 * root.rem-size - 6 * root.rem-size - root.bar-w) / 2;
 
     TouchArea {
         x: 0px;
@@ -45,11 +47,25 @@ export component SearchPopup inherits Rectangle {
         height: parent.height - root.bar-height;
         clicked => { SearchUi.dismiss-popup(); }
     }
+    TouchArea {
+        x: 0px;
+        y: 0px;
+        width: Math.max(0px, root.bar-x);
+        height: root.bar-height;
+        clicked => { SearchUi.dismiss-popup(); }
+    }
+    TouchArea {
+        x: root.bar-x + root.bar-w;
+        y: 0px;
+        width: Math.max(0px, parent.width - self.x);
+        height: root.bar-height;
+        clicked => { SearchUi.dismiss-popup(); }
+    }
 
     Rectangle {
-        x: 6 * root.rem-size + (parent.width - root.rem-size - 9.5 * root.rem-size - 6 * root.rem-size - self.width) / 2;
+        x: root.bar-x;
         y: 62 * root.px;
-        width: 420 * root.px;
+        width: root.bar-w;
         height: layout.preferred-height;
         border-radius: 0.75 * root.rem-size;
         background: Theme.modal-background;

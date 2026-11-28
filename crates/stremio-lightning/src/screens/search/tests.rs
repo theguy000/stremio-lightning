@@ -66,14 +66,16 @@ fn searchable(id: &str, name: &str) -> Searchable {
 
 #[test]
 fn board_and_search_actions_are_strictly_isolated() {
-    let mut profile = Profile::default();
-    profile.addons = vec![searchable_addon(
-        "https://a.example/manifest.json",
-        "addon.a",
-        "Alpha",
-        "top",
-        "movie",
-    )];
+    let profile = Profile {
+        addons: vec![searchable_addon(
+            "https://a.example/manifest.json",
+            "addon.a",
+            "Alpha",
+            "top",
+            "movie",
+        )],
+        ..Default::default()
+    };
     let (runtime, _events) = build::runtime(profile);
 
     runtime.dispatch(RuntimeAction {
@@ -175,6 +177,15 @@ fn popup_sorts_history_caps_at_eight_dedups_suggestions_and_clears_history() {
     actions::clear_history(&runtime);
     let cleared = popup_data(&runtime.model().unwrap(), "");
     assert!(cleared.history.is_empty());
+
+    let foreign = SearchHistoryBucket {
+        uid: serde_json::from_value(json!("other-user")).unwrap(),
+        items: HashMap::from([("secret".into(), now)]),
+    };
+    let (rt_foreign, _ev) = build::runtime_with_history(Profile::default(), foreign);
+    assert!(popup_data(&rt_foreign.model().unwrap(), "")
+        .history
+        .is_empty());
 }
 
 #[test]
@@ -182,12 +193,14 @@ fn search_projection_handles_states_dedup_and_content_settings() {
     let url_a = "https://a.example/manifest.json";
     let url_b = "https://b.example/manifest.json";
     let url_c = "https://c.example/manifest.json";
-    let mut profile = Profile::default();
-    profile.addons = vec![
-        searchable_addon(url_a, "a", "First", "c1", "movie"),
-        searchable_addon(url_b, "b", "Second", "c2", "series"),
-        searchable_addon(url_c, "c", "Third", "c3", "movie"),
-    ];
+    let profile = Profile {
+        addons: vec![
+            searchable_addon(url_a, "a", "First", "c1", "movie"),
+            searchable_addon(url_b, "b", "Second", "c2", "series"),
+            searchable_addon(url_c, "c", "Third", "c3", "movie"),
+        ],
+        ..Default::default()
+    };
     let (runtime, _events) = build::runtime(profile);
     let mut model = runtime.model().unwrap().clone();
     model.search.selected = Some(CatalogsSelected {
