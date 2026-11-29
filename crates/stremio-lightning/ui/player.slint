@@ -155,13 +155,19 @@ export component PlayerScreen inherits Rectangle {
         mouse-cursor: root.controls-visible ? default : none;
         pointer-event(event) => {
             if (event.kind == PointerEventKind.move || event.kind == PointerEventKind.down) { root.idle = 0; }
-            if (event.kind == PointerEventKind.down) { root.pressed-here = true; }
-            if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) { root.pressed-here = false; }
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                root.pressed-here = true;
+                if (PlayerUi.loaded) { key-handler.pointer-hold-down(); }
+            }
+            if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                key-handler.pointer-hold-up();
+                root.pressed-here = false;
+            }
         }
         double-clicked => { PlayerUi.toggle-fullscreen(); }
         clicked => {
             if (PlayerUi.menu != "" || root.drawer-open || root.next-open) { root.close-menus(); }
-            else if (PlayerUi.loaded && root.pressed-here) { PlayerUi.play-pause(); }
+            else if (PlayerUi.loaded && root.pressed-here && !root.speed-hold-active) { PlayerUi.play-pause(); }
             root.pressed-here = false;
         }
         scroll-event(event) => {
