@@ -2,7 +2,7 @@
 //! its arrows lead to, and one cell per day of the month. No account, no network, no window:
 //! `Load(Calendar(None))` is the call the web's route makes on mount.
 
-use std::sync::{Arc, Once};
+use std::sync::Arc;
 
 use chrono::Datelike;
 use futures::channel::mpsc::Receiver;
@@ -27,17 +27,7 @@ use stremio_lightning::screens;
 type Events = Receiver<RuntimeEvent<stremio_lightning::AppEnv, app::AppModel>>;
 
 fn init_env() {
-    static INIT: Once = Once::new();
-    INIT.call_once(|| {
-        let dir =
-            std::env::temp_dir().join(format!("stremio-lightning-cal-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("a temp folder");
-        let tokio = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .expect("a tokio runtime");
-        stremio_lightning::AppEnv::init(dir, tokio.handle().clone()).expect("an environment");
-    });
+    crate::support::init_app_env();
 }
 
 /// The app over an empty library, exactly as `app::build::runtime` builds it. The receiver is

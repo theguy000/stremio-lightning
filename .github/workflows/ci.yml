@@ -13,21 +13,26 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  CARGO_TERM_COLOR: always
+  # Skip DWARF/PDB generation in CI to cut link times and rust-cache size.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
 jobs:
   linux:
     name: Linux (fmt, clippy, test)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     container:
       # Same base image as the release workflow.
       image: ubuntu:questing
-    env:
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
     steps:
       - name: Install system dependencies
         run: |
           apt-get update
-          apt-get install -y \
+          apt-get install -y --no-install-recommends \
             build-essential \
             ca-certificates \
             clang \
@@ -52,8 +57,13 @@ jobs:
         with:
           components: rustfmt, clippy
 
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@nextest
+
       - name: Rust cache
         uses: swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
 
       - name: Check formatting
         run: cargo fmt --all -- --check
@@ -62,13 +72,12 @@ jobs:
         run: cargo clippy --workspace --all-targets
 
       - name: Test
-        run: cargo test --workspace
+        run: cargo nextest run --workspace --profile ci
 
   windows:
-    name: Windows (fmt, clippy, test)
+    name: Windows (clippy, test)
     runs-on: windows-latest
-    env:
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v4
@@ -76,11 +85,23 @@ jobs:
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          components: clippy
           targets: x86_64-pc-windows-msvc
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@nextest
+
+      - name: Use lld-link when available
+        shell: pwsh
+        run: |
+          if (Get-Command lld-link -ErrorAction SilentlyContinue) {
+            "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=lld-link" | Out-File -FilePath $env:GITHUB_ENV -Append
+          }
 
       - name: Rust cache
         uses: swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
 
       - name: Download Windows shell dependencies
         run: cargo xtask setup-windows
@@ -91,20 +112,20 @@ jobs:
         shell: pwsh
         run: Add-Content -Path $env:GITHUB_PATH -Value "$env:GITHUB_WORKSPACE\crates\stremio-lightning\resources"
 
-      - name: Check formatting
-        run: cargo fmt --all -- --check
-
       - name: Clippy
         run: cargo clippy --workspace --all-targets
 
       - name: Test
-        run: cargo test --workspace
+        run: cargo nextest run --workspace --profile ci
 
   macos:
-    name: macOS (fmt, clippy, test)
+    name: macOS (clippy, test)
     runs-on: macos-latest
+    timeout-minutes: 15
     env:
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
 
     steps:
       - uses: actions/checkout@v4
@@ -112,20 +133,29 @@ jobs:
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          components: clippy
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@nextest
 
       - name: Rust cache
         uses: swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: Cache Homebrew downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/Homebrew
+          key: ${{ runner.os }}-homebrew-mpv-v1
+          restore-keys: ${{ runner.os }}-homebrew-
 
       # build.rs links libmpv from Homebrew's mpv prefix.
       - name: Install libmpv
         run: brew install mpv
 
-      - name: Check formatting
-        run: cargo fmt --all -- --check
-
       - name: Clippy
         run: cargo clippy --workspace --all-targets
 
       - name: Test
-        run: cargo test --workspace
+        run: cargo nextest run --workspace --profile ci
