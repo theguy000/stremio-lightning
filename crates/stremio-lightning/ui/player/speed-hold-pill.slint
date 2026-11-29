@@ -2,21 +2,25 @@
 export component PlayerSpeedHoldPill inherits Rectangle {
     in property <length> rem-size;
 
-    width: content.preferred-width + 2.2 * root.rem-size;
-    height: 2.7 * root.rem-size;
+    width: content.preferred-width;
+    height: 2.5 * root.rem-size;
     border-radius: self.height / 2;
     background: #000000b3;
 
     content := HorizontalLayout {
-        x: 1.1 * root.rem-size;
+        x: 0;
         y: 0;
+        width: parent.width;
         height: parent.height;
+        padding-left: 1.2 * root.rem-size;
+        padding-right: 1.2 * root.rem-size;
         spacing: 0.45 * root.rem-size;
         alignment: center;
 
         Text {
+            height: parent.height;
             text: "2x";
-            font-size: 1.05 * root.rem-size;
+            font-size: 1.0 * root.rem-size;
             font-weight: 700;
             color: #ffffff;
             vertical-alignment: center;
@@ -25,8 +29,8 @@ export component PlayerSpeedHoldPill inherits Rectangle {
         VerticalLayout {
             alignment: center;
             Image {
-                width: 1.05 * root.rem-size;
-                height: 1.05 * root.rem-size;
+                width: 1.0 * root.rem-size;
+                height: 1.0 * root.rem-size;
                 source: @image-url("../icons/skip-forward.svg");
                 colorize: #ffffff;
             }
