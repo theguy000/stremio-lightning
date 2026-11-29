@@ -1,9 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <rect width="128" height="128" rx="18" fill="#121833"/>
-  <circle cx="24" cy="24" r="2.5" fill="#ffffff"/>
-  <circle cx="104" cy="30" r="2" fill="#ffffff"/>
-  <circle cx="98" cy="100" r="2.5" fill="#ffffff"/>
-  <circle cx="64" cy="66" r="40" fill="#eceff1"/>
-  <rect x="34" y="44" width="60" height="40" rx="18" fill="#ff9800"/>
-  <path d="M44 54 Q54 48 64 52" fill="none" stroke="#fff3e0" stroke-width="4" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="55%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#312e81"/>
+    </linearGradient>
+    <linearGradient id="helmet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="75%" stop-color="#e2e8f0"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+    <linearGradient id="visor" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="45%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" fill="url(#bg)"/>
+  <circle cx="20" cy="24" r="2" fill="#ffffff" opacity="0.9"/>
+  <circle cx="106" cy="22" r="2.2" fill="#fde68a" opacity="0.9"/>
+  <circle cx="96" cy="40" r="1.4" fill="#ffffff" opacity="0.7"/>
+  <circle cx="24" cy="94" r="1.6" fill="#93c5fd" opacity="0.8"/>
+  <circle cx="108" cy="90" r="1.8" fill="#ffffff" opacity="0.7"/>
+  <circle cx="32" cy="36" r="1.2" fill="#ffffff" opacity="0.6"/>
+  <path d="M28 128 C32 98 96 98 100 128 Z" fill="#e2e8f0"/>
+  <rect x="44" y="102" width="40" height="9" rx="4.5" fill="#ef4444"/>
+  <rect x="52" y="116" width="24" height="12" rx="4" fill="#94a3b8"/>
+  <circle cx="58" cy="122" r="2.5" fill="#38bdf8"/>
+  <circle cx="70" cy="122" r="2.5" fill="#fbbf24"/>
+  <rect x="19" y="54" width="12" height="22" rx="6" fill="#94a3b8"/>
+  <rect x="97" y="54" width="12" height="22" rx="6" fill="#94a3b8"/>
+  <circle cx="64" cy="64" r="40" fill="url(#helmet)"/>
+  <ellipse cx="64" cy="31" rx="22" ry="5" fill="#ffffff" opacity="0.75"/>
+  <rect x="33" y="42" width="62" height="44" rx="21" fill="#1e293b"/>
+  <rect x="36" y="45" width="56" height="38" rx="18" fill="url(#visor)"/>
+  <path d="M44 50 C52 46 64 46 72 50 C62 52 52 56 44 64 Z" fill="#ffffff" opacity="0.55"/>
+  <circle cx="48" cy="54" r="4" fill="#ffffff" opacity="0.75"/>
+  <path d="M44 74 Q64 81 84 74" fill="none" stroke="#fef08a" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
 </svg>
