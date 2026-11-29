@@ -17,6 +17,7 @@ mod player_tracks;
 mod profiles;
 mod profiles_avatars;
 mod profiles_pin;
+mod search;
 mod settings_actions;
 mod settings_auth;
 mod share;
@@ -75,6 +76,7 @@ pub(super) fn active_screen_of(window: &MainWindow) -> ActiveScreen {
         crate::Section::Addons => ActiveScreen::Addons,
         crate::Section::Settings => ActiveScreen::Settings,
         crate::Section::Mods => ActiveScreen::Mods,
+        crate::Section::Search => ActiveScreen::Search,
     }
 }
 
@@ -245,6 +247,7 @@ pub(crate) fn wire(window: &MainWindow, wiring: Wiring) {
     content_settings::wire(window, &wiring);
     profiles::wire(window, &wiring);
     profiles_pin::wire(window, &wiring);
+    search::wire(window, &wiring);
     mods::wire(window, &wiring);
     logs_about::wire(window, &wiring);
 }

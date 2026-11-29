@@ -30,20 +30,27 @@ pub fn data(model: &AppModel) -> Data {
 pub fn data_with_extras(model: &AppModel, extras: &LocalExtras) -> Data {
     let discover = &model.discover;
     let content = &extras.content;
-    let selected_hidden = discover.selected.as_ref().is_some_and(|s| {
-        content
-            .hidden_discover_catalogs
-            .contains(&catalog_key(&s.request))
-    }) || discover
-        .selectable
-        .catalogs
-        .iter()
-        .find(|c| c.selected)
-        .is_some_and(|c| {
+    let is_search_extra = discover.selected.as_ref().is_some_and(|s| {
+        s.request
+            .path
+            .get_extra_first_value(stremio_core::constants::SEARCH_EXTRA_NAME)
+            .is_some()
+    });
+    let selected_hidden = !is_search_extra
+        && (discover.selected.as_ref().is_some_and(|s| {
             content
                 .hidden_discover_catalogs
-                .contains(&catalog_key(&c.request))
-        });
+                .contains(&catalog_key(&s.request))
+        }) || discover
+            .selectable
+            .catalogs
+            .iter()
+            .find(|c| c.selected)
+            .is_some_and(|c| {
+                content
+                    .hidden_discover_catalogs
+                    .contains(&catalog_key(&c.request))
+            }));
     let mut items: Vec<&stremio_core::types::resource::MetaItemPreview> = Vec::new();
     if !selected_hidden {
         for page in &discover.catalog {

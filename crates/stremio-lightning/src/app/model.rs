@@ -12,6 +12,7 @@ use stremio_core::models::ctx::Ctx;
 use stremio_core::models::data_export::DataExport;
 use stremio_core::models::installed_addons_with_filters::InstalledAddonsWithFilters;
 use stremio_core::models::library_with_filters::{LibraryWithFilters, NotRemovedFilter};
+use stremio_core::models::local_search::LocalSearch;
 use stremio_core::models::meta_details::MetaDetails;
 use stremio_core::models::player::Player;
 use stremio_core::models::streaming_server::StreamingServer;
@@ -21,7 +22,9 @@ use stremio_core::types::resource::MetaItemPreview;
 use stremio_core::Model;
 
 use crate::plumbing::env::AppEnv;
-use crate::screens::{addons, board, calendar, details, discover, library, mods, player, settings};
+use crate::screens::{
+    addons, board, calendar, details, discover, library, mods, player, search, settings,
+};
 
 /// Everything `stremio-core` holds for this app.
 #[derive(Model, Clone)]
@@ -29,6 +32,8 @@ use crate::screens::{addons, board, calendar, details, discover, library, mods, 
 pub struct AppModel {
     pub ctx: Ctx,
     pub board: CatalogsWithExtra,
+    pub search: CatalogsWithExtra,
+    pub local_search: LocalSearch,
     pub continue_watching_preview: ContinueWatchingPreview,
     pub discover: CatalogWithFilters<MetaItemPreview>,
     pub library: LibraryWithFilters<NotRemovedFilter>,
@@ -68,6 +73,8 @@ pub struct Snapshot {
     pub calendar: Arc<calendar::Data>,
     pub settings: Arc<settings::Data>,
     pub mods: Arc<mods::Data>,
+    pub search: Arc<search::Data>,
+    pub search_popup: Arc<search::PopupData>,
 }
 
 /// Last reported Discover grid scroll geometry, used to detect fast flicks and compute settled
@@ -90,3 +97,6 @@ pub struct ArmedMod {
 
 /// Addon ids + catalog count for which Board's `LoadRange` was last dispatched.
 pub type BoardCatalogRange = (Vec<String>, usize);
+
+/// Addon ids + active query + catalog count for which Search's `LoadRange` was last dispatched.
+pub type SearchCatalogRange = (Vec<String>, String, usize);

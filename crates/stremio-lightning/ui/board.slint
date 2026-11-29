@@ -4,18 +4,12 @@
 // Licence basis: ../THIRD_PARTY_NOTICES.md.
 import { ClassStyles } from "class-styles.slint";
 import { MetaItem, PosterData } from "primitives/meta-item.slint";
+import { CatalogRow, MetaRow } from "meta-row.slint";
 import { BoardSpotlight, SpotlightSlide } from "board/spotlight.slint";
 import { BoardSpotlightPlaceholder } from "board/spotlight-placeholder.slint";
 import { Theme } from "theme.slint";
 
-export { MetaItem, PosterData, SpotlightSlide }
-
-export struct CatalogRow {
-    title: string,
-    shape: string,
-    menu: bool,
-    cards: [PosterData],
-}
+export { CatalogRow, MetaItem, PosterData, SpotlightSlide }
 
 export global BoardUi {
     in-out property <[CatalogRow]> rows: [];
@@ -28,118 +22,6 @@ export global BoardUi {
     callback item-action(string, string);
     callback spotlight-library(string, string, bool);
     callback spotlight-trailer(string);
-}
-
-component MetaRow inherits Rectangle {
-    in property <CatalogRow> catalog;
-    in property <length> rem-size;
-    in property <int> visible-items;
-    /// Whether this row is within the viewport (plus slack) so off-screen rows unmount their
-    /// cards and release FemtoVG's per-card rounded-clip FBO and poster texture caches.
-    in property <bool> row-visible: true;
-    in property <length> viewport-width;
-    in property <length> viewport-height;
-    callback open-item(string, string, string);
-    callback item-action(string, string);
-
-    property <float> poster-shape-ratio: Theme.poster-ratio(root.catalog.shape);
-    property <length> item-width: root.width / root.visible-items;
-    property <length> item-height: 2 * root.rem-size
-        + (root.item-width - 2 * root.rem-size) * root.poster-shape-ratio
-        + 4 * root.rem-size;
-    height: 2.75 * root.rem-size + root.item-height;
-
-    header-container := Rectangle {
-        x: 0px;
-        y: 0px;
-        width: parent.width;
-        height: 2.5 * root.rem-size;
-        background: ClassStyles.background-or(ClassStyles.header-container, transparent);
-        opacity: ClassStyles.opacity-or(ClassStyles.header-container, 1.0);
-        visible: !ClassStyles.header-container.hidden;
-
-        title-container := Text {
-            x: root.rem-size;
-            y: 0px;
-            width: see-all-container.x - 2 * root.rem-size;
-            height: parent.height;
-            text: root.catalog.title;
-            vertical-alignment: center;
-            overflow: elide;
-            font-size: 1.6 * root.rem-size;
-            font-weight: 500;
-            color: ClassStyles.color-or(ClassStyles.title-container, Theme.text);
-            opacity: ClassStyles.opacity-or(ClassStyles.title-container, 1.0);
-            visible: !ClassStyles.title-container.hidden;
-        }
-
-        see-all-container := Rectangle {
-            width: see-all-layout.preferred-width;
-            height: 2.5 * root.rem-size;
-            x: parent.width - self.width - root.rem-size;
-            y: 0px;
-            border-radius: 2.5 * root.rem-size;
-            background: ClassStyles.background-or(ClassStyles.see-all-container, transparent);
-            opacity: ClassStyles.opacity-or(ClassStyles.see-all-container, 0.6);
-            visible: !ClassStyles.see-all-container.hidden;
-
-            see-all-layout := HorizontalLayout {
-                padding-left: root.rem-size;
-                padding-right: 0.5 * root.rem-size;
-                spacing: 0.5 * root.rem-size;
-
-                label := Text {
-                    text: "See All";
-                    vertical-alignment: center;
-                    font-size: root.rem-size;
-                    font-weight: 500;
-                    color: ClassStyles.color-or(ClassStyles.see-all-container, Theme.text);
-                }
-                icon := Image {
-                    source: @image-url("icons/chevron-forward.svg");
-                    width: 1.5 * root.rem-size;
-                    colorize: ClassStyles.color-or(ClassStyles.see-all-container, Theme.text);
-                }
-            }
-        }
-    }
-
-    meta-items-container := Rectangle {
-        x: 0px;
-        y: 2.75 * root.rem-size;
-        width: parent.width;
-        height: root.item-height;
-        background: ClassStyles.background-or(ClassStyles.meta-items-container, transparent);
-        opacity: ClassStyles.opacity-or(ClassStyles.meta-items-container, 1.0);
-        visible: !ClassStyles.meta-items-container.hidden;
-
-        for card[index] in root.catalog.cards: Rectangle {
-            x: index * root.item-width;
-            y: 0px;
-            width: root.item-width;
-            height: root.item-height;
-
-            if root.row-visible && index < root.visible-items: MetaItem {
-                x: 0px;
-                y: 0px;
-                width: parent.width;
-                height: parent.height;
-                card: card;
-                rem-size: root.rem-size;
-                poster-shape-ratio: root.poster-shape-ratio;
-                menu-enabled: root.catalog.menu;
-                dismissable: root.catalog.menu;
-                viewport-width: root.viewport-width;
-                viewport-height: root.viewport-height;
-                clicked => {
-                    root.open-item(card.item-id, card.kind, card.title);
-                }
-                item-action(action) => {
-                    root.item-action(card.item-id, action);
-                }
-            }
-        }
-    }
 }
 
 export component BoardContent inherits Rectangle {

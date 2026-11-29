@@ -16,5 +16,21 @@ pub fn init_slint_backend() {
     INIT.call_once(i_slint_backend_testing::init_no_event_loop);
 }
 
+/// `AppEnv::init` may only run once per process, so every test in a shared binary calls this.
+#[allow(dead_code)]
+pub fn init_app_env() {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(|| {
+        let dir =
+            std::env::temp_dir().join(format!("stremio-lightning-env-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a temp folder");
+        let tokio = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a tokio runtime");
+        stremio_lightning::AppEnv::init(dir, tokio.handle().clone()).expect("an environment");
+    });
+}
+
 pub mod local_server;
 pub mod ui_driver;

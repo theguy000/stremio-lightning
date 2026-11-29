@@ -3,11 +3,13 @@
 //! Pure classification (`classify`) is separated from window execution (`execute`) so unit and
 //! headless Slint tests can exercise every shortcut without a live winit event loop.
 
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model};
 use winit::keyboard::{Key, ModifiersState, NamedKey};
 
 use crate::app::App;
-use crate::{AddonsUi, AuthUi, CalendarUi, MainWindow, Section, SettingsUi, ShellModalsUi};
+use crate::{
+    AddonsUi, AuthUi, CalendarUi, MainWindow, SearchUi, Section, SettingsUi, ShellModalsUi,
+};
 
 const ZOOM_STEPS: [i32; 5] = [75, 100, 125, 150, 175];
 
@@ -103,6 +105,15 @@ pub(crate) fn classify(
     }
 }
 
+pub(crate) fn search_popup_visible(window: &MainWindow) -> bool {
+    let search = window.global::<SearchUi>();
+    search.get_popup_open()
+        && !window.get_playing()
+        && !window.get_details_open()
+        && window.get_section() != Section::Addons
+        && (search.get_history().row_count() > 0 || search.get_suggestions().row_count() > 0)
+}
+
 pub(crate) fn any_modal_open(window: &MainWindow) -> bool {
     let modals = window.global::<ShellModalsUi>();
     modals.get_shortcuts_open()
@@ -111,9 +122,16 @@ pub(crate) fn any_modal_open(window: &MainWindow) -> bool {
         || window.get_share_open()
         || window.global::<AuthUi>().get_open()
         || window.global::<AddonsUi>().get_add_open()
+        || search_popup_visible(window)
 }
 
 pub(crate) fn close_top_modal(window: &MainWindow) -> bool {
+    if search_popup_visible(window) {
+        let ui = window.global::<SearchUi>();
+        ui.set_popup_open(false);
+        ui.set_blur_search_seq(ui.get_blur_search_seq().wrapping_add(1));
+        return true;
+    }
     let modals = window.global::<ShellModalsUi>();
     if modals.get_shortcuts_open() {
         modals.set_shortcuts_open(false);

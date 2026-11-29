@@ -3,6 +3,7 @@
 // Layout numbers translated by hand from src/components/MetaItem/styles.less.
 // Licence basis: ../../THIRD_PARTY_NOTICES.md.
 import { ClassStyles } from "../class-styles.slint";
+import { PosterFallback } from "poster-fallback.slint";
 import { Theme } from "../theme.slint";
 import { CardMenuOption, DismissOverlayButton, MenuOverlayButton, NewVideosBadge, PlayOverlayButton, PosterProgressBar, WatchedBadge } from "meta-item-overlays.slint";
 
@@ -87,8 +88,11 @@ export component MetaItem inherits Rectangle {
 
         // Portrait posters are pre-rounded in `plumbing/images` so idle cards draw directly
         // without a FemtoVG offscreen rounded-clip FBO; only hovered/selected zoom or non-portrait
-        // shapes mount a temporary rounded clip, which frees its FBO as soon as hover leaves.
+        // shapes mount a temporary rounded clip, which frees its FBO as soon as zoom returns to 1.0.
         poster-container := Rectangle {
+            property <float> zoom-scale: (root.selected || root.is-hovered) ? 1.05 : 1.0;
+            animate zoom-scale { duration: 150ms; easing: ease-out; }
+
             x: 0px;
             y: 0px;
             width: parent.width;
@@ -98,7 +102,8 @@ export component MetaItem inherits Rectangle {
             opacity: ClassStyles.opacity-or(ClassStyles.poster-container, 1.0);
             visible: !ClassStyles.poster-container.hidden;
 
-            if root.card.has-poster && !(root.selected || root.is-hovered) && root.poster-shape-ratio == 1.464: poster-image := Image {
+            if !root.card.has-poster: PosterFallback { kind: root.card.kind; x: parent.width * 0.25; y: parent.height * 0.3; width: parent.width * 0.5; height: parent.height * 0.4; }
+            if root.card.has-poster && poster-container.zoom-scale == 1.0 && root.poster-shape-ratio == 1.464: poster-image := Image {
                 source: root.card.poster;
                 x: 0px;
                 y: 0px;
@@ -109,7 +114,7 @@ export component MetaItem inherits Rectangle {
                 visible: !ClassStyles.poster-image.hidden;
             }
 
-            if root.card.has-poster && ((root.selected || root.is-hovered) || root.poster-shape-ratio != 1.464): Rectangle {
+            if root.card.has-poster && (poster-container.zoom-scale > 1.0 || root.poster-shape-ratio != 1.464): Rectangle {
                 x: 0px;
                 y: 0px;
                 width: parent.width;
@@ -125,7 +130,7 @@ export component MetaItem inherits Rectangle {
                     height: 100%;
                     image-fit: cover;
                     opacity: ClassStyles.opacity-or(ClassStyles.poster-image, 0.9);
-                    transform-scale: (root.selected || root.is-hovered) ? 1.05 : 1.0;
+                    transform-scale: poster-container.zoom-scale;
                     visible: !ClassStyles.poster-image.hidden;
                 }
             }

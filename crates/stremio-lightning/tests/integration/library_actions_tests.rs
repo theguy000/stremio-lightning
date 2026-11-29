@@ -1,8 +1,6 @@
 //! The details page's library pair: whether the title is in the library, and whether it has been
 //! watched. Both come from the account, not from the addons, so the test makes its own library.
 
-use std::sync::Once;
-
 use stremio_core::models::catalog_with_filters::CatalogWithFilters;
 use stremio_core::models::continue_watching_preview::ContinueWatchingPreview;
 use stremio_core::models::ctx::Ctx;
@@ -18,19 +16,8 @@ use stremio_core::types::server_urls::ServerUrlsBucket;
 use stremio_core::types::streams::StreamsBucket;
 use stremio_lightning::{app, screens};
 
-/// `AppEnv::init` may only run once per process, so every test in this binary shares it.
 fn init_env() {
-    static INIT: Once = Once::new();
-    INIT.call_once(|| {
-        let dir =
-            std::env::temp_dir().join(format!("stremio-lightning-actions-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("a temp folder");
-        let tokio = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .expect("a tokio runtime");
-        stremio_lightning::AppEnv::init(dir, tokio.handle().clone()).expect("an environment");
-    });
+    crate::support::init_app_env();
 }
 
 /// The app's model over a library the test hands it, built the way `app::build::runtime` builds
@@ -61,6 +48,8 @@ fn model_with_library(items: Vec<LibraryItem>) -> app::AppModel {
         ),
         continue_watching_preview,
         board: Default::default(),
+        search: Default::default(),
+        local_search: Default::default(),
         calendar: Default::default(),
         discover,
         library: library_with_filters,

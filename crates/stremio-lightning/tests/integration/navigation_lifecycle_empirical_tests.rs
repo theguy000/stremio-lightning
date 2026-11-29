@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use slint::ComponentHandle;
 
-mod support;
+use crate::support;
 
 use stremio_lightning::{
     AuthUi, LibraryCard, LibraryUi, MainWindow, Section, SettingsUi, SettingsViewData,

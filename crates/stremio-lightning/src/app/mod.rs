@@ -5,6 +5,7 @@
 //! tests talk to `App` through typed screen handles and receive push `AppNotice` updates.
 
 pub mod build;
+mod catalog_sync;
 pub(crate) mod events;
 pub mod handles;
 pub(crate) mod images;
@@ -23,12 +24,12 @@ use crate::plumbing::logs::Logs;
 
 pub use handles::{
     AddonsHandle, BoardHandle, CalendarHandle, DetailsHandle, DiscoverHandle, LibraryHandle,
-    PlayerHandle, SettingsHandle, ViewportHandle,
+    PlayerHandle, SearchHandle, SettingsHandle, ViewportHandle,
 };
 pub use mask::{ActiveScreen, AppNotice, ScreenMask};
 pub use model::{
     AppModel, AppModelField, AppRuntime, ArmedMod, BoardCatalogRange, BoardData, GridReport,
-    Snapshot,
+    SearchCatalogRange, Snapshot,
 };
 pub use mods_handle::{AuthHandle, ModsHandle};
 
@@ -146,5 +147,9 @@ impl App {
 
     pub fn auth(&self) -> AuthHandle<'_> {
         AuthHandle(&self.store)
+    }
+
+    pub fn search(&self) -> SearchHandle<'_> {
+        SearchHandle(&self.store)
     }
 }

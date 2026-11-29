@@ -189,6 +189,11 @@ impl Wiring {
         if screen != ActiveScreen::Details {
             Self::clear_details_ui(&window, false);
         }
+        if screen != ActiveScreen::Search {
+            let ui = window.global::<crate::SearchUi>();
+            ui.set_popup_open(false);
+            ui.set_blur_search_seq(ui.get_blur_search_seq().wrapping_add(1));
+        }
         if screen == ActiveScreen::Discover {
             self.ensure_visible_discover_catalog();
         }
