@@ -14,7 +14,7 @@ need a distributable artifact.
 | Linux Debian package | `cargo xtask package-linux-deb` | `dist/stremio-lightning-linux-amd64.deb` |
 | Linux Flatpak, fast host build | `cargo xtask package-linux-flatpak` | `dist/Stremio_Lightning_Linux-x86_64.flatpak` |
 | Linux Flatpak, hermetic build | `cargo xtask package-linux-flatpak-builder` | `dist/Stremio_Lightning_Linux-x86_64.flatpak` |
-| macOS app bundle | `cargo xtask package-macos` | `dist/Stremio Lightning.app` |
+| macOS app bundle & DMG | `cargo xtask package-macos` | `dist/Stremio Lightning.app`, `dist/Stremio_Lightning_macOS-<arch>.dmg` |
 | Windows portable zip | `cargo xtask package-windows-portable` | `dist/stremio-lightning-windows-portable.zip` |
 | Windows installer | `cargo xtask package-windows-installer` | `dist/stremio-lightning-windows-setup.exe` |
 
@@ -75,8 +75,19 @@ Complete the [macOS setup](platforms/macos.md), then package on macOS:
 cargo xtask package-macos
 ```
 
-The command uses platform-specific Apple tools such as `install_name_tool` and
-`codesign`, so it cannot produce a valid bundle from another operating system.
+The command builds the release binary targeting macOS 12.0+, generates
+`AppIcon.icns`, bundles all transitive non-system Mach-O dylibs into
+`Contents/Frameworks/` with `otool` and `install_name_tool`, verifies that no
+host Homebrew paths remain, signs the bundle bottom-up (`APPLE_SIGNING_IDENTITY`
+defaults to ad-hoc `-`), and creates `dist/Stremio_Lightning_macOS-<arch>.dmg`.
+
+For ad-hoc signed builds distributed without Apple notarization, macOS
+Gatekeeper may quarantine the app on first launch. Users can clear the
+quarantine attribute after dragging the app into `/Applications`:
+
+```bash
+xattr -cr "/Applications/Stremio Lightning.app"
+```
 
 ## Windows
 

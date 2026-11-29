@@ -150,17 +150,32 @@ impl<P: ProcessSpawner> Drop for Supervised<P> {
     }
 }
 
-/// The folder holding `resources/`: the executable's folder unless `STREMIO_LIGHTNING_BUNDLE_DIR`
-/// says otherwise.
+/// The folder holding `resources/`: `STREMIO_LIGHTNING_BUNDLE_DIR` when set, `Contents/Resources`
+/// when running inside a macOS `.app` bundle, otherwise the executable's own folder.
 pub(crate) fn bundle_dir() -> PathBuf {
-    std::env::var_os("STREMIO_LIGHTNING_BUNDLE_DIR")
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::current_exe()
-                .ok()
-                .and_then(|exe| exe.parent().map(Path::to_path_buf))
-        })
-        .unwrap_or_default()
+    let env_override = std::env::var_os("STREMIO_LIGHTNING_BUNDLE_DIR").map(PathBuf::from);
+    let exe = std::env::current_exe().ok();
+    resolve_bundle_dir(env_override, exe.as_deref())
+}
+
+fn resolve_bundle_dir(env_override: Option<PathBuf>, exe: Option<&Path>) -> PathBuf {
+    if let Some(dir) = env_override {
+        return dir;
+    }
+    let Some(exe_dir) = exe.and_then(Path::parent) else {
+        return PathBuf::new();
+    };
+    if exe_dir.file_name() == Some(std::ffi::OsStr::new("MacOS")) {
+        if let Some(contents) = exe_dir.parent() {
+            if contents.file_name() == Some(std::ffi::OsStr::new("Contents")) {
+                let resources = contents.join("Resources");
+                if resources.is_dir() {
+                    return resources;
+                }
+            }
+        }
+    }
+    exe_dir.to_path_buf()
 }
 
 /// The stream server and its ffmpeg live in `<bundle>/resources`.
@@ -287,5 +302,34 @@ mod tests {
             sup.start().unwrap();
         }
         assert_eq!(*spawner.stopped.lock().unwrap(), vec![1, 3]);
+    }
+
+    #[test]
+    fn resolves_macos_app_bundle_resources_dir() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let app = std::env::temp_dir().join(format!(
+            "stremio-lightning-bundle-test-{}-{nanos}.app",
+            std::process::id()
+        ));
+        let macos_dir = app.join("Contents/MacOS");
+        let resources_dir = app.join("Contents/Resources");
+        std::fs::create_dir_all(&macos_dir).unwrap();
+        std::fs::create_dir_all(&resources_dir).unwrap();
+
+        let exe = macos_dir.join("stremio-lightning");
+        assert_eq!(resolve_bundle_dir(None, Some(&exe)), resources_dir);
+        assert_eq!(
+            resolve_bundle_dir(Some(PathBuf::from("/custom")), Some(&exe)),
+            PathBuf::from("/custom")
+        );
+        assert_eq!(
+            resolve_bundle_dir(None, Some(Path::new("/usr/bin/stremio-lightning"))),
+            PathBuf::from("/usr/bin")
+        );
+
+        let _ = std::fs::remove_dir_all(&app);
     }
 }
