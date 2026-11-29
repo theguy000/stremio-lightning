@@ -278,4 +278,11 @@ pub(super) fn wire(window: &MainWindow, wiring: &Wiring) {
     ui.on_submit_pin_unlock(move |pin| w.submit_pin_unlock(pin.to_string()));
     let w = wiring.clone();
     ui.on_cancel_pin_unlock(move || w.cancel_pin_unlock());
+    ui.on_sanitize_pin(|raw| {
+        raw.chars()
+            .filter(char::is_ascii_digit)
+            .take(4)
+            .collect::<String>()
+            .into()
+    });
 }

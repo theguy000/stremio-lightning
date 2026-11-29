@@ -106,6 +106,7 @@ export component ProfilePinModal inherits Rectangle {
                     font-size: 1.25 * root.rem-size;
                     color: Theme.text;
                     text <=> ProfilesUi.pin-modal-input;
+                    edited => { ProfilesUi.pin-modal-input = ProfilesUi.sanitize-pin(self.text); }
                     accepted => { ProfilesUi.submit-pin-unlock(self.text); }
                 }
             }

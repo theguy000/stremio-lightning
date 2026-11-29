@@ -49,6 +49,7 @@ component PinFieldBox inherits VerticalLayout {
             font-size: 1.05 * root.rem-size;
             color: Theme.text;
             text <=> root.value;
+            edited => { root.value = ProfilesUi.sanitize-pin(self.text); }
             accepted => { root.submitted(); }
         }
     }

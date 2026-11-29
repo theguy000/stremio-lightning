@@ -45,6 +45,7 @@ fn startup_pin_lock_blocks_until_correct_pin_is_entered() {
     p_ui.invoke_cancel_pin_unlock();
     assert!(p_ui.get_pin_modal_open());
 
+    assert_eq!(p_ui.invoke_sanitize_pin("12a3456".into()).as_str(), "1234");
     p_ui.invoke_submit_pin_unlock("0000".into());
     assert!(p_ui.get_pin_modal_open());
     assert_eq!(p_ui.get_pin_modal_error().as_str(), "Incorrect PIN");

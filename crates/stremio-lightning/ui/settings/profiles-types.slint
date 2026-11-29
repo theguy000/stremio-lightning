@@ -76,4 +76,5 @@ export global ProfilesUi {
     callback toggle-ask-pin-on-startup(bool);
     callback submit-pin-unlock(string);
     callback cancel-pin-unlock();
+    pure callback sanitize-pin(string) -> string;
 }
