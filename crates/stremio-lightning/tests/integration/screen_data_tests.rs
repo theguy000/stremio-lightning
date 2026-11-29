@@ -3,7 +3,7 @@
 //! This is the app's main test doorway: build a model from a profile, call a screen's data
 //! function, and check the plain result. No window, no display, no network.
 
-use std::sync::{Arc, Once};
+use std::sync::Arc;
 
 use stremio_core::models::player::Selected as PlayerSelected;
 use stremio_core::runtime::msg::{Action, ActionLoad};
@@ -11,19 +11,8 @@ use stremio_core::runtime::RuntimeAction;
 use stremio_core::types::resource::{Stream, StreamSource};
 use stremio_lightning::{app, screens};
 
-/// `AppEnv::init` may only run once per process, so every test in this binary shares it.
 fn init_env() {
-    static INIT: Once = Once::new();
-    INIT.call_once(|| {
-        let dir =
-            std::env::temp_dir().join(format!("stremio-lightning-test-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("a temp folder");
-        let tokio = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .expect("a tokio runtime");
-        stremio_lightning::AppEnv::init(dir, tokio.handle().clone()).expect("an environment");
-    });
+    crate::support::init_app_env();
 }
 
 /// The app's own runtime, and the events it reports. The receiver has to outlive the test: the

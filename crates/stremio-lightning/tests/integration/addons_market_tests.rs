@@ -1,8 +1,6 @@
 //! The Addons screen's two menus: "Installed", then every addon catalog the installed addons
 //! declare -- and the type menu under whichever of the two is on screen.
 
-use std::sync::Once;
-
 use stremio_core::models::catalog_with_filters::CatalogWithFilters;
 use stremio_core::models::continue_watching_preview::ContinueWatchingPreview;
 use stremio_core::models::ctx::Ctx;
@@ -25,17 +23,7 @@ use stremio_core::types::streams::StreamsBucket;
 use stremio_lightning::{app, screens};
 
 fn init_env() {
-    static INIT: Once = Once::new();
-    INIT.call_once(|| {
-        let dir =
-            std::env::temp_dir().join(format!("stremio-lightning-market-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("a temp folder");
-        let tokio = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .expect("a tokio runtime");
-        stremio_lightning::AppEnv::init(dir, tokio.handle().clone()).expect("an environment");
-    });
+    crate::support::init_app_env();
 }
 
 /// Cinemeta, the way its own manifest declares it: the marketplace is a resource it offers.

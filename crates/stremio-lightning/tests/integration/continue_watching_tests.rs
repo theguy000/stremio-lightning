@@ -4,8 +4,6 @@
 //! than from the addons, so it is built here from a library the test makes itself: no account,
 //! no network, no window.
 
-use std::sync::Once;
-
 use stremio_core::models::catalog_with_filters::CatalogWithFilters;
 use stremio_core::models::continue_watching_preview::ContinueWatchingPreview;
 use stremio_core::models::ctx::Ctx;
@@ -21,19 +19,8 @@ use stremio_core::types::server_urls::ServerUrlsBucket;
 use stremio_core::types::streams::{StreamsBucket, StreamsItemKey};
 use stremio_lightning::{app, screens};
 
-/// `AppEnv::init` may only run once per process, so every test in this binary shares it.
 fn init_env() {
-    static INIT: Once = Once::new();
-    INIT.call_once(|| {
-        let dir =
-            std::env::temp_dir().join(format!("stremio-lightning-board-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("a temp folder");
-        let tokio = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .expect("a tokio runtime");
-        stremio_lightning::AppEnv::init(dir, tokio.handle().clone()).expect("an environment");
-    });
+    crate::support::init_app_env();
 }
 
 /// The app's model over a library the test hands it, built exactly as `app::build::runtime`
