@@ -160,6 +160,11 @@ fn manage_profiles_crud_limit_search_and_avatars_work_in_window() {
     ui_driver::pump(Duration::from_millis(40));
     assert_eq!(p_ui.get_lock_timeout().title.as_str(), "10 minutes");
 
+    assert!(!p_ui.get_ask_pin_on_startup());
+    p_ui.invoke_toggle_ask_pin_on_startup(true);
+    ui_driver::pump(Duration::from_millis(40));
+    assert!(p_ui.get_ask_pin_on_startup());
+
     // Switch back to primary, then switch to PIN-locked Kids -> opens PIN unlock modal.
     p_ui.invoke_switch_profile("primary".into());
     ui_driver::pump(Duration::from_millis(60));

@@ -50,8 +50,10 @@ export global ProfilesUi {
     in-out property <string> draft-confirm-pin: "";
     in-out property <string> pin-error: "";
     in-out property <SelectInputData> lock-timeout;
+    in-out property <bool> ask-pin-on-startup: false;
 
     in-out property <bool> pin-modal-open: false;
+    in-out property <bool> pin-modal-blocking: false;
     in-out property <string> pin-modal-target-id: "";
     in-out property <string> pin-modal-name: "";
     in-out property <bool> pin-modal-has-avatar: false;
@@ -71,6 +73,7 @@ export global ProfilesUi {
     callback save-pin(string, string, string) -> bool;
     callback remove-pin(string);
     callback select-lock-timeout(int);
+    callback toggle-ask-pin-on-startup(bool);
     callback submit-pin-unlock(string);
     callback cancel-pin-unlock();
 }

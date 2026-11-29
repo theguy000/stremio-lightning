@@ -1,7 +1,7 @@
 use super::profile_pin::{
     hash_pin_with_salt, is_valid_pin, lock_timeout_at, lock_timeout_menu, remove_profile_pin,
-    requires_pin_unlock, set_lock_timeout, set_profile_pin, sha256, verify_pin,
-    LOCK_TIMEOUT_OPTIONS,
+    requires_pin_unlock, requires_startup_pin, set_ask_pin_on_startup, set_lock_timeout,
+    set_profile_pin, sha256, verify_pin, LOCK_TIMEOUT_OPTIONS,
 };
 use super::profiles::{project, PRIMARY_PROFILE_ID};
 use crate::plumbing::profile_store::ProfilesSettings;
@@ -90,4 +90,11 @@ fn lock_timeout_options_and_expiry_rules_match_stremio() {
     assert!(!requires_pin_unlock(true, None, Some(999_999)));
     assert!(!requires_pin_unlock(true, Some(300_000), Some(299_999)));
     assert!(requires_pin_unlock(true, Some(300_000), Some(300_000)));
+
+    assert!(!project(&settings, "", "", false).ask_pin_on_startup);
+    set_ask_pin_on_startup(&mut settings, "guest", "Admin", true);
+    assert!(project(&settings, "", "", false).ask_pin_on_startup);
+    assert!(!requires_startup_pin(false, true));
+    assert!(!requires_startup_pin(true, false));
+    assert!(requires_startup_pin(true, true));
 }

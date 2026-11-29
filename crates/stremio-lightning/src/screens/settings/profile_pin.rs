@@ -126,6 +126,20 @@ pub fn lock_timeout_at(index: usize) -> Option<Option<u64>> {
     LOCK_TIMEOUT_OPTIONS.get(index).map(|(ms, _)| *ms)
 }
 
+pub fn set_ask_pin_on_startup(
+    settings: &mut ProfilesSettings,
+    account_key: &str,
+    default_primary_name: &str,
+    enabled: bool,
+) {
+    let acct = ensure_account(settings, account_key, default_primary_name);
+    acct.ask_pin_on_startup = enabled;
+}
+
+pub fn requires_startup_pin(ask_on_startup: bool, active_has_pin: bool) -> bool {
+    ask_on_startup && active_has_pin
+}
+
 pub fn requires_pin_unlock(
     has_pin: bool,
     timeout_ms: Option<u64>,

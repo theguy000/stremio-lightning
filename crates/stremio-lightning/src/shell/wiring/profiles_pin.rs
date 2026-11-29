@@ -1,17 +1,12 @@
 //! Settings -> Manage Profiles PIN lock, timeout, and unlock modal wiring.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
-use std::sync::atomic::Ordering;
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
 use slint::ComponentHandle;
 
 use super::Wiring;
-use crate::plumbing::local_settings::new_uuid;
-use crate::plumbing::profile_store::LocalProfileAvatar;
-use crate::plumbing::{file_dialog, profile_avatars as avatar_io};
 use crate::screens::settings::{profile_pin, profiles};
 use crate::shell::view::profile_svg::resolve_avatar;
 use crate::{MainWindow, ProfilesUi};
@@ -153,10 +148,10 @@ impl Wiring {
     }
 
     pub(super) fn select_lock_timeout(&self, index: i32) {
-        let Ok(idx) = usize::try_from(index) else {
-            return;
-        };
-        let Some(timeout_ms) = profile_pin::lock_timeout_at(idx) else {
+        let Some(timeout_ms) = usize::try_from(index)
+            .ok()
+            .and_then(profile_pin::lock_timeout_at)
+        else {
             return;
         };
         let (acct, def_name) = self.profile_scope();
@@ -166,6 +161,41 @@ impl Wiring {
             extras.save(self.app.data_dir());
         }
         self.refresh_settings_now();
+    }
+
+    pub(super) fn toggle_ask_pin_on_startup(&self, enabled: bool) {
+        let (acct, def_name) = self.profile_scope();
+        {
+            let mut extras = self.app.local_extras();
+            profile_pin::set_ask_pin_on_startup(&mut extras.profiles, &acct, &def_name, enabled);
+            extras.save(self.app.data_dir());
+        }
+        self.refresh_settings_now();
+    }
+
+    fn open_pin_modal(&self, target: &profiles::ProfileEntryView, blocking: bool) {
+        let Some(window) = self.window.upgrade() else {
+            return;
+        };
+        let img = resolve_avatar(&target.avatar, self.app.data_dir(), self.app.images());
+        let ui = window.global::<ProfilesUi>();
+        ui.set_pin_modal_target_id(target.id.clone().into());
+        ui.set_pin_modal_name(target.name.clone().into());
+        ui.set_pin_modal_has_avatar(img.is_some());
+        ui.set_pin_modal_avatar(img.unwrap_or_default());
+        ui.set_pin_modal_input("".into());
+        ui.set_pin_modal_error("".into());
+        ui.set_pin_modal_blocking(blocking);
+        ui.set_pin_modal_open(true);
+    }
+
+    pub(crate) fn check_startup_pin_lock(&self) {
+        let view = self.app.settings().view();
+        if let Some(p) = view.profiles.profiles.iter().find(|p| p.is_active) {
+            if profile_pin::requires_startup_pin(view.profiles.ask_pin_on_startup, p.has_pin) {
+                self.open_pin_modal(p, true);
+            }
+        }
     }
 
     pub(super) fn request_profile_switch(&self, id: String) {
@@ -183,18 +213,7 @@ impl Wiring {
             self.activate_profile_now(id);
             return;
         }
-        let Some(window) = self.window.upgrade() else {
-            return;
-        };
-        let img = resolve_avatar(&target.avatar, self.app.data_dir(), self.app.images());
-        let ui = window.global::<ProfilesUi>();
-        ui.set_pin_modal_target_id(target.id.clone().into());
-        ui.set_pin_modal_name(target.name.clone().into());
-        ui.set_pin_modal_has_avatar(img.is_some());
-        ui.set_pin_modal_avatar(img.unwrap_or_default());
-        ui.set_pin_modal_input("".into());
-        ui.set_pin_modal_error("".into());
-        ui.set_pin_modal_open(true);
+        self.open_pin_modal(target, false);
     }
 
     pub(super) fn submit_pin_unlock(&self, entered: String) {
@@ -203,6 +222,7 @@ impl Wiring {
         };
         let ui = window.global::<ProfilesUi>();
         let target_id = ui.get_pin_modal_target_id().to_string();
+        let was_blocking = ui.get_pin_modal_blocking();
         let (acct, def_name) = self.profile_scope();
         let verified = {
             let mut extras = self.app.local_extras();
@@ -217,50 +237,24 @@ impl Wiring {
         if verified {
             mark_unlocked(&acct, &target_id);
             ui.set_pin_modal_open(false);
+            ui.set_pin_modal_blocking(false);
             ui.set_pin_modal_input("".into());
             ui.set_pin_modal_error("".into());
-            self.activate_profile_now(target_id);
+            if !was_blocking {
+                self.activate_profile_now(target_id);
+            }
         } else {
             ui.set_pin_modal_input("".into());
             ui.set_pin_modal_error("Incorrect PIN".into());
         }
     }
 
-    pub(super) fn pick_local_avatar(&self) {
-        if self.dialog_open.swap(true, Ordering::SeqCst) {
-            return;
-        }
-        let w = self.clone();
-        let _ = slint::spawn_local(async move {
-            let picked = file_dialog::pick_avatar_image().await;
-            w.dialog_open.store(false, Ordering::SeqCst);
-            let Some(picked) = picked else {
-                return;
-            };
-            let stem = new_uuid().unwrap_or_else(|| "avatar".to_owned());
-            let data_dir = w.app.data_dir().to_path_buf();
-            let picked_path = PathBuf::from(picked);
-            let (tx, rx) = futures::channel::oneshot::channel();
-            std::thread::spawn(move || {
-                let _ = tx.send(avatar_io::import_local_avatar(
-                    &data_dir,
-                    &picked_path,
-                    &stem,
-                ));
-            });
-            let res = rx
-                .await
-                .unwrap_or_else(|_| Err("Could not process selected image".to_owned()));
-            match res {
-                Ok(filename) => w.apply_avatar_choice(LocalProfileAvatar::LocalFile(filename)),
-                Err(msg) => w.say(&msg),
-            }
-        });
-    }
-
     pub(super) fn cancel_pin_unlock(&self) {
         if let Some(window) = self.window.upgrade() {
             let ui = window.global::<ProfilesUi>();
+            if ui.get_pin_modal_blocking() {
+                return;
+            }
             ui.set_pin_modal_open(false);
             ui.set_pin_modal_input("".into());
             ui.set_pin_modal_error("".into());
@@ -278,6 +272,8 @@ pub(super) fn wire(window: &MainWindow, wiring: &Wiring) {
     ui.on_remove_pin(move |id| w.remove_pin(id.to_string()));
     let w = wiring.clone();
     ui.on_select_lock_timeout(move |idx| w.select_lock_timeout(idx));
+    let w = wiring.clone();
+    ui.on_toggle_ask_pin_on_startup(move |on| w.toggle_ask_pin_on_startup(on));
     let w = wiring.clone();
     ui.on_submit_pin_unlock(move |pin| w.submit_pin_unlock(pin.to_string()));
     let w = wiring.clone();

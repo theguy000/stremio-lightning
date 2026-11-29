@@ -15,6 +15,7 @@ mod player_skip;
 mod player_skip_panel;
 mod player_tracks;
 mod profiles;
+mod profiles_avatars;
 mod profiles_pin;
 mod settings_actions;
 mod settings_auth;

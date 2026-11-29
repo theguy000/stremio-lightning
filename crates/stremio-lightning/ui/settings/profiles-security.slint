@@ -1,7 +1,7 @@
 // Security PIN card matching Stremio Web PinSection.
 import { Theme } from "../theme.slint";
 import { SettingsGroup, SettingsRow, SettingsRowButton } from "primitives.slint";
-import { SettingsSelectControl } from "scale.slint";
+import { SettingsSelectControl, SettingsToggle } from "scale.slint";
 import { ProfilesUi } from "profiles-types.slint";
 import { SettingsUi } from "types.slint";
 
@@ -61,7 +61,7 @@ export component ProfileSecurityGroup inherits SettingsGroup {
         ? "Change the PIN"
         : "Set a PIN";
     property <bool> show-timeout: !ProfilesUi.add-mode
-        && (ProfilesUi.selected-has-pin || ProfilesUi.profiles.length > 1);
+        && (ProfilesUi.selected-has-pin || ProfilesUi.profiles.length > 1 || ProfilesUi.ask-pin-on-startup);
 
     SettingsRow {
         rem-size: root.rem-size;
@@ -165,13 +165,25 @@ export component ProfileSecurityGroup inherits SettingsGroup {
         rem-size: root.rem-size;
         label: "Ask for PIN again after";
         description: "Shared across local profiles on this device";
-        last: true;
 
         SettingsSelectControl {
             rem-size: root.rem-size;
             input: ProfilesUi.lock-timeout;
             fallback-title: "On restart";
             select(idx) => { ProfilesUi.select-lock-timeout(idx); }
+        }
+    }
+
+    if root.show-timeout: SettingsRow {
+        rem-size: root.rem-size;
+        label: "Ask for PIN on startup for the current profile";
+        description: "Lock the app on launch until the current profile's PIN is entered";
+        last: true;
+
+        SettingsToggle {
+            rem-size: root.rem-size;
+            checked: ProfilesUi.ask-pin-on-startup;
+            toggled(on) => { ProfilesUi.toggle-ask-pin-on-startup(on); }
         }
     }
 }

@@ -79,6 +79,7 @@ pub(super) fn apply_profiles(
     ui.set_lock_timeout(select_input_data(&profile_pin::lock_timeout_menu(
         view.pin_lock_timeout_ms,
     )));
+    ui.set_ask_pin_on_startup(view.ask_pin_on_startup);
 
     if ui.get_classic_avatars().row_count() == 0 {
         ui.set_classic_avatars(build_svg_options(CLASSIC_SVGS));

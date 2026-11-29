@@ -6,10 +6,14 @@ import { ProfilesUi } from "profiles-types.slint";
 export component ProfilePinModal inherits Rectangle {
     in property <length> rem-size: 14px;
 
-    background: #00000080;
+    background: ProfilesUi.pin-modal-blocking ? #000000e6 : #00000080;
 
     TouchArea {
-        clicked => { ProfilesUi.cancel-pin-unlock(); }
+        clicked => {
+            if (!ProfilesUi.pin-modal-blocking) {
+                ProfilesUi.cancel-pin-unlock();
+            }
+        }
     }
 
     Rectangle {
@@ -117,7 +121,7 @@ export component ProfilePinModal inherits Rectangle {
                 spacing: 0.75 * root.rem-size;
                 alignment: end;
 
-                SettingsRowButton {
+                if !ProfilesUi.pin-modal-blocking: SettingsRowButton {
                     rem-size: root.rem-size;
                     label: "Cancel";
                     clicked => { ProfilesUi.cancel-pin-unlock(); }

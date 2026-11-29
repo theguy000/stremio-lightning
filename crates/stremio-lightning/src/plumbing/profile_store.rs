@@ -50,6 +50,8 @@ pub struct AccountProfiles {
     /// `Some(0)` = On restart, `Some(ms)` = elapsed duration, `None` = Never.
     #[serde(default = "default_lock_timeout")]
     pub pin_lock_timeout_ms: Option<u64>,
+    #[serde(default)]
+    pub ask_pin_on_startup: bool,
 }
 
 impl Default for AccountProfiles {
@@ -58,6 +60,7 @@ impl Default for AccountProfiles {
             profiles: Vec::new(),
             active_profile_id: String::new(),
             pin_lock_timeout_ms: default_lock_timeout(),
+            ask_pin_on_startup: false,
         }
     }
 }

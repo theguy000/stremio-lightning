@@ -6,7 +6,7 @@ use super::Wiring;
 use crate::plumbing::local_settings::new_uuid;
 use crate::plumbing::profile_avatars as avatar_io;
 use crate::plumbing::profile_store::LocalProfileAvatar;
-use crate::screens::settings::{profile_avatars, profiles};
+use crate::screens::settings::profiles;
 use crate::shell::view::profile_svg::{
     avatar_key, evict_local_avatar_cache, parse_avatar_key, resolve_avatar,
 };
@@ -30,7 +30,7 @@ impl Wiring {
         )
     }
 
-    fn set_preview_avatar(&self, ui: &ProfilesUi<'_>, avatar: &LocalProfileAvatar) {
+    pub(super) fn set_preview_avatar(&self, ui: &ProfilesUi<'_>, avatar: &LocalProfileAvatar) {
         let img = resolve_avatar(avatar, self.app.data_dir(), self.app.images());
         ui.set_selected_has_avatar(img.is_some());
         ui.set_selected_avatar(img.unwrap_or_default());
@@ -201,66 +201,6 @@ impl Wiring {
         }
         self.refresh_settings_now();
         self.select_profile(profiles::PRIMARY_PROFILE_ID.to_owned());
-    }
-
-    pub(super) fn apply_avatar_choice(&self, avatar: LocalProfileAvatar) {
-        let Some(window) = self.window.upgrade() else {
-            return;
-        };
-        let ui = window.global::<ProfilesUi>();
-        if ui.get_add_mode() {
-            if let LocalProfileAvatar::LocalFile(old) =
-                parse_avatar_key(ui.get_selected_avatar_key().as_str())
-            {
-                if avatar != LocalProfileAvatar::LocalFile(old.clone()) {
-                    avatar_io::remove_local_avatar(self.app.data_dir(), &old);
-                    evict_local_avatar_cache(&old);
-                }
-            }
-            self.set_preview_avatar(&ui, &avatar);
-            return;
-        }
-        let target_id = ui.get_selected_id().to_string();
-        let (acct, def_name) = self.profile_scope();
-        let replaced = {
-            let mut extras = self.app.local_extras();
-            match profile_avatars::set_profile_avatar(
-                &mut extras.profiles,
-                &acct,
-                &def_name,
-                &target_id,
-                avatar.clone(),
-            ) {
-                Ok(old) => {
-                    extras.save(self.app.data_dir());
-                    old
-                }
-                Err(msg) => {
-                    self.say(msg);
-                    return;
-                }
-            }
-        };
-        if let Some(file) = replaced {
-            avatar_io::remove_local_avatar(self.app.data_dir(), &file);
-            evict_local_avatar_cache(&file);
-        }
-        self.set_preview_avatar(&ui, &avatar);
-        self.refresh_settings_now();
-    }
-
-    pub(super) fn select_svg_avatar(&self, id: String) {
-        self.apply_avatar_choice(LocalProfileAvatar::ClassicSvg(id));
-    }
-
-    pub(super) fn select_stremio_avatar(&self, index: i32) {
-        let Ok(idx) = u8::try_from(index) else {
-            return;
-        };
-        if let Some(url) = profile_avatars::stremio_avatar_url(idx) {
-            self.app.viewport().request_image(url);
-        }
-        self.apply_avatar_choice(LocalProfileAvatar::Stremio(idx));
     }
 }
 

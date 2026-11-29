@@ -26,6 +26,7 @@ pub struct ProfilesSettingsView {
     pub can_add: bool,
     pub at_limit: bool,
     pub pin_lock_timeout_ms: Option<u64>,
+    pub ask_pin_on_startup: bool,
 }
 
 pub fn account_key(user_id: &str, logged_in: bool) -> String {
@@ -215,5 +216,6 @@ pub fn project(
         can_add: !at_limit,
         at_limit,
         pin_lock_timeout_ms: acct.pin_lock_timeout_ms,
+        ask_pin_on_startup: acct.ask_pin_on_startup,
     }
 }
