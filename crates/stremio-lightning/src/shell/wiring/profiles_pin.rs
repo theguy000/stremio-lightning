@@ -71,6 +71,16 @@ pub(super) fn optional_draft_pin_hash(
 }
 
 impl Wiring {
+    pub(super) fn refresh_settings_now(&self) {
+        self.app.settings().refresh();
+        if let Some(window) = self.window.upgrade() {
+            let mask = crate::shell::view::apply_dirty(&window, &self.app);
+            if mask.contains(crate::app::ScreenMask::SETTINGS) {
+                self.sync_live_settings();
+            }
+        }
+    }
+
     pub(super) fn save_pin(&self, id: String, pin: String, confirm: String) -> bool {
         let (acct, def_name) = self.profile_scope();
         let salt = match generate_pin_salt() {
@@ -107,7 +117,7 @@ impl Wiring {
                 ui.set_pin_error("".into());
                 ui.set_pin_editing(false);
                 forget_unlock(&acct, &id);
-                self.app.settings().refresh();
+                self.refresh_settings_now();
                 self.say("PIN saved");
                 true
             }
@@ -138,7 +148,7 @@ impl Wiring {
             ui.set_pin_editing(false);
             ui.set_pin_error("".into());
         }
-        self.app.settings().refresh();
+        self.refresh_settings_now();
         self.say("PIN removed");
     }
 
@@ -155,7 +165,7 @@ impl Wiring {
             profile_pin::set_lock_timeout(&mut extras.profiles, &acct, &def_name, timeout_ms);
             extras.save(self.app.data_dir());
         }
-        self.app.settings().refresh();
+        self.refresh_settings_now();
     }
 
     pub(super) fn request_profile_switch(&self, id: String) {

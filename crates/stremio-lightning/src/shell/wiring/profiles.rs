@@ -125,7 +125,7 @@ impl Wiring {
                 }
             }
         };
-        self.app.settings().refresh();
+        self.refresh_settings_now();
         if let Some(window) = self.window.upgrade() {
             let ui = window.global::<ProfilesUi>();
             ui.set_add_mode(false);
@@ -147,7 +147,7 @@ impl Wiring {
             }
             extras.save(self.app.data_dir());
         }
-        self.app.settings().refresh();
+        self.refresh_settings_now();
         self.say("Profile saved");
     }
 
@@ -167,7 +167,7 @@ impl Wiring {
             }
             extras.save(self.app.data_dir());
         }
-        self.app.settings().refresh();
+        self.refresh_settings_now();
         self.select_profile(id);
     }
 
@@ -199,7 +199,7 @@ impl Wiring {
             ui.set_delete_confirm(false);
             ui.set_selected_id(profiles::PRIMARY_PROFILE_ID.into());
         }
-        self.app.settings().refresh();
+        self.refresh_settings_now();
         self.select_profile(profiles::PRIMARY_PROFILE_ID.to_owned());
     }
 
@@ -246,7 +246,7 @@ impl Wiring {
             evict_local_avatar_cache(&file);
         }
         self.set_preview_avatar(&ui, &avatar);
-        self.app.settings().refresh();
+        self.refresh_settings_now();
     }
 
     pub(super) fn select_svg_avatar(&self, id: String) {
