@@ -31,9 +31,9 @@ export component ManageProfilesPage inherits VerticalLayout {
 
             HorizontalLayout {
                 spacing: 1.25 * root.rem-size;
-                alignment: start;
 
                 Rectangle {
+                    horizontal-stretch: 0;
                     width: 5 * root.rem-size;
                     height: 5 * root.rem-size;
                     border-radius: 2.5 * root.rem-size;
@@ -76,6 +76,7 @@ export component ManageProfilesPage inherits VerticalLayout {
                         background: Theme.overlay;
                         border-width: 2px;
                         border-color: name-in.has-focus ? Theme.text : transparent;
+                        clip: true;
 
                         if ProfilesUi.draft-name == "": Text {
                             x: 1.25 * root.rem-size;
@@ -87,20 +88,35 @@ export component ManageProfilesPage inherits VerticalLayout {
                             color: Theme.placeholder;
                         }
 
-                        name-in := TextInput {
+                        name-scroll := Flickable {
                             x: 1.25 * root.rem-size;
                             width: parent.width - 2.5 * root.rem-size;
                             height: parent.height;
-                            vertical-alignment: center;
-                            single-line: true;
-                            font-size: 0.95 * root.rem-size;
-                            color: Theme.text;
-                            text <=> ProfilesUi.draft-name;
-                            accepted => {
-                                if (ProfilesUi.add-mode) {
-                                    ProfilesUi.create-profile(self.text);
-                                } else {
-                                    ProfilesUi.rename-profile(ProfilesUi.selected-id, self.text);
+                            viewport-width: Math.max(self.width, name-in.preferred-width + 4px);
+                            viewport-height: self.height;
+                            interactive: false;
+
+                            name-in := TextInput {
+                                width: parent.viewport-width;
+                                height: parent.height;
+                                vertical-alignment: center;
+                                single-line: true;
+                                font-size: 0.95 * root.rem-size;
+                                color: Theme.text;
+                                text <=> ProfilesUi.draft-name;
+                                cursor-position-changed(pos) => {
+                                    if (pos.x + name-scroll.viewport-x > name-scroll.width - 4px) {
+                                        name-scroll.viewport-x = name-scroll.width - pos.x - 4px;
+                                    } else if (pos.x + name-scroll.viewport-x < 0px) {
+                                        name-scroll.viewport-x = -pos.x;
+                                    }
+                                }
+                                accepted => {
+                                    if (ProfilesUi.add-mode) {
+                                        ProfilesUi.create-profile(self.text);
+                                    } else {
+                                        ProfilesUi.rename-profile(ProfilesUi.selected-id, self.text);
+                                    }
                                 }
                             }
                         }
