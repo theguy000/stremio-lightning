@@ -101,28 +101,31 @@ export component ProfileAvatarPicker inherits VerticalLayout {
                 vertical-alignment: center;
             }
 
-            Rectangle {
-                width: 2 * root.rem-size;
-                height: 2 * root.rem-size;
-                border-radius: 1 * root.rem-size;
-                background: exp-t.has-hover ? Theme.overlay : transparent;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 2 * root.rem-size;
+                    height: 2 * root.rem-size;
+                    border-radius: 1 * root.rem-size;
+                    background: exp-t.has-hover ? Theme.overlay : transparent;
 
-                Image {
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
-                    width: 1 * root.rem-size;
-                    height: 1 * root.rem-size;
-                    source: ProfilesUi.avatars-expanded
-                        ? @image-url("../icons/caret-up.svg")
-                        : @image-url("../icons/caret-down.svg");
-                    colorize: Theme.text;
-                    opacity: 0.75;
-                }
-                exp-t := TouchArea {
-                    mouse-cursor: pointer;
-                    accessible-role: button;
-                    accessible-label: ProfilesUi.avatars-expanded ? "Collapse avatars" : "Expand avatars";
-                    clicked => { ProfilesUi.avatars-expanded = !ProfilesUi.avatars-expanded; }
+                    Image {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: 1 * root.rem-size;
+                        height: 1 * root.rem-size;
+                        source: ProfilesUi.avatars-expanded
+                            ? @image-url("../icons/caret-up.svg")
+                            : @image-url("../icons/caret-down.svg");
+                        colorize: Theme.text;
+                        opacity: 0.75;
+                    }
+                    exp-t := TouchArea {
+                        mouse-cursor: pointer;
+                        accessible-role: button;
+                        accessible-label: ProfilesUi.avatars-expanded ? "Collapse avatars" : "Expand avatars";
+                        clicked => { ProfilesUi.avatars-expanded = !ProfilesUi.avatars-expanded; }
+                    }
                 }
             }
         }
