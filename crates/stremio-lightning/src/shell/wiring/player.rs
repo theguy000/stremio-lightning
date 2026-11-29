@@ -83,7 +83,7 @@ impl Wiring {
                 was_paused,
             )
         };
-        if status.loaded && (time - sent).abs() >= 1.0 {
+        if status.loaded && status.time.is_some() && (time - sent).abs() >= 1.0 {
             self.playback.lock().unwrap().sent_time = time;
             player::time_changed(self.app.runtime(), time, duration, "mpv".to_owned());
         }

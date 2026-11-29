@@ -127,11 +127,7 @@ pub fn data(model: &AppModel, wanted_season: Option<usize>) -> Data {
         Some(Loadable::Loading) | None => (None, String::new()),
     };
     let url = urls.and_then(address);
-    let resume_at = player
-        .library_item
-        .as_ref()
-        .filter(|item| video_id.as_deref() == item.state.video_id.as_deref())
-        .map_or(0.0, |item| item.state.time_offset as f64);
+    let resume_at = actions::resume_at_seconds(player.library_item.as_ref(), video_id.as_deref());
     let playing_season = player.series_info.as_ref().map_or(0, |i| i.season);
     let seasons = meta.map(|m| videos::seasons(&m.videos)).unwrap_or_default();
     let season = season_index(&seasons, wanted_season, playing_season);
