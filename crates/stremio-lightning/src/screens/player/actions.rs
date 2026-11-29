@@ -5,6 +5,7 @@ use stremio_core::models::player::{Player, Selected as PlayerSelected, VideoPara
 use stremio_core::runtime::msg::{Action, ActionLoad, ActionPlayer};
 use stremio_core::runtime::RuntimeAction;
 use stremio_core::types::addon::{ResourcePath, ResourceRequest};
+use stremio_core::types::library::LibraryItem;
 use stremio_core::types::player::VideoScale;
 
 use crate::app::{AppModelField, AppRuntime};
@@ -98,12 +99,28 @@ pub(crate) fn ended(runtime: &AppRuntime) {
     dispatch_player(runtime, Action::Player(ActionPlayer::Ended));
 }
 
+pub(super) fn resume_at_seconds(library_item: Option<&LibraryItem>, video_id: Option<&str>) -> f64 {
+    library_item
+        .filter(|item| video_id.is_some() && video_id == item.state.video_id.as_deref())
+        .filter(|item| item.state.time_offset > 1)
+        .filter(|item| item.state.duration == 0 || item.state.time_offset < item.state.duration)
+        .map_or(0.0, |item| item.state.time_offset as f64 / 1000.0)
+}
+
+fn seconds_to_millis(seconds: f64) -> u64 {
+    if seconds.is_finite() && seconds > 0.0 {
+        (seconds * 1000.0).round() as u64
+    } else {
+        0
+    }
+}
+
 pub(crate) fn time_changed(runtime: &AppRuntime, time: f64, duration: f64, device: String) {
     dispatch_player(
         runtime,
         Action::Player(ActionPlayer::TimeChanged {
-            time: time.max(0.0).round() as u64,
-            duration: duration.max(0.0).round() as u64,
+            time: seconds_to_millis(time),
+            duration: seconds_to_millis(duration),
             device,
         }),
     );
@@ -113,8 +130,8 @@ pub(crate) fn seek(runtime: &AppRuntime, time: f64, duration: f64, device: Strin
     dispatch_player(
         runtime,
         Action::Player(ActionPlayer::Seek {
-            time: time.max(0.0).round() as u64,
-            duration: duration.max(0.0).round() as u64,
+            time: seconds_to_millis(time),
+            duration: seconds_to_millis(duration),
             device,
         }),
     );
@@ -185,5 +202,15 @@ mod tests {
             ),
             ("stream", "series", "tt1:1:2")
         );
+    }
+
+    #[test]
+    fn seconds_to_millis_converts_and_clamps() {
+        assert_eq!(seconds_to_millis(17.017), 17_017);
+        assert_eq!(seconds_to_millis(5629.632), 5_629_632);
+        assert_eq!(seconds_to_millis(0.0), 0);
+        assert_eq!(seconds_to_millis(-5.0), 0);
+        assert_eq!(seconds_to_millis(f64::NAN), 0);
+        assert_eq!(seconds_to_millis(f64::INFINITY), 0);
     }
 }
