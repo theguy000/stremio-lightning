@@ -9,6 +9,7 @@ mod content_settings;
 mod details_player;
 mod mods;
 mod mods_logs;
+mod search;
 mod settings;
 pub(crate) mod spotlight;
 pub(crate) mod sync;
@@ -82,5 +83,11 @@ pub(crate) fn apply_mask(
             snapshot.settings.wrap_streams,
             images,
         );
+    }
+    if mask.contains(ScreenMask::SEARCH) {
+        search::apply_search(window, &snapshot.search, images);
+    }
+    if mask.contains(ScreenMask::SEARCH_POPUP) {
+        search::apply_search_popup(window, &snapshot.search_popup);
     }
 }

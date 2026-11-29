@@ -1,0 +1,13 @@
+import { Theme } from "../theme.slint";
+
+export component PosterFallback inherits Image {
+    in property <string> kind;
+
+    source: root.kind == "series" ? @image-url("../icons/series.svg")
+        : root.kind == "channel" ? @image-url("../icons/channels.svg")
+        : root.kind == "tv" ? @image-url("../icons/tv.svg")
+        : @image-url("../icons/movies.svg");
+    image-fit: contain;
+    colorize: Theme.text;
+    opacity: 0.2;
+}

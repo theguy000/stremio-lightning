@@ -14,6 +14,7 @@ use stremio_core::models::library_with_filters::{
     LibraryRequest, LibraryRequestPage, LibraryWithFilters, NotRemovedFilter,
     Selected as LibrarySelected,
 };
+use stremio_core::models::local_search::LocalSearch;
 use stremio_core::models::streaming_server::StreamingServer;
 use stremio_core::runtime::msg::{Action, ActionCatalogsWithExtra, ActionCtx, ActionLoad};
 use stremio_core::runtime::{RuntimeAction, RuntimeEvent};
@@ -33,6 +34,19 @@ use super::{AppModel, AppModelField, AppRuntime};
 /// queued inside it, so calling this and then [`load_everything`] is all a caller has to do.
 pub fn runtime(profile: Profile) -> (AppRuntime, Receiver<RuntimeEvent<AppEnv, AppModel>>) {
     let uid = profile.uid();
+    runtime_with_history(profile, SearchHistoryBucket::new(uid))
+}
+
+pub fn runtime_with_history(
+    profile: Profile,
+    search_history: SearchHistoryBucket,
+) -> (AppRuntime, Receiver<RuntimeEvent<AppEnv, AppModel>>) {
+    let uid = profile.uid();
+    let search_history = if search_history.uid == uid {
+        search_history
+    } else {
+        SearchHistoryBucket::new(uid.clone())
+    };
     // `default()` has nothing to pick from, so a `Load` with no selection would select nothing.
     let (discover, discover_effects) = CatalogWithFilters::<MetaItemPreview>::new(&profile);
     let (installed_addons, installed_effects) = InstalledAddonsWithFilters::new(&profile);
@@ -48,6 +62,7 @@ pub fn runtime(profile: Profile) -> (AppRuntime, Receiver<RuntimeEvent<AppEnv, A
     let (library_with_filters, library_effects) =
         LibraryWithFilters::<NotRemovedFilter>::new(&library, &notifications);
     let (streaming_server, streaming_effects) = StreamingServer::new::<AppEnv>(&profile);
+    let (local_search, local_search_effects) = LocalSearch::new::<AppEnv>();
     let model = AppModel {
         ctx: Ctx::new(
             profile,
@@ -55,10 +70,12 @@ pub fn runtime(profile: Profile) -> (AppRuntime, Receiver<RuntimeEvent<AppEnv, A
             StreamsBucket::new(uid.clone()),
             ServerUrlsBucket::new::<AppEnv>(uid.clone()),
             notifications,
-            SearchHistoryBucket::new(uid.clone()),
+            search_history,
             DismissedEventsBucket::new(uid),
         ),
         board: Default::default(),
+        search: Default::default(),
+        local_search,
         calendar: Default::default(),
         continue_watching_preview,
         discover,
@@ -80,6 +97,7 @@ pub fn runtime(profile: Profile) -> (AppRuntime, Receiver<RuntimeEvent<AppEnv, A
             .chain(remote_effects)
             .chain(library_effects)
             .chain(streaming_effects)
+            .chain(local_search_effects)
             .collect(),
         1000,
     )
@@ -87,16 +105,21 @@ pub fn runtime(profile: Profile) -> (AppRuntime, Receiver<RuntimeEvent<AppEnv, A
 
 /// The loads that fill every screen on startup, in the order the window needs them.
 pub fn load_everything(runtime: &AppRuntime) {
+    // Scoped to `Board` so Board and Search `CatalogsWithExtra` models stay isolated.
     runtime.dispatch(RuntimeAction {
-        field: None,
+        field: Some(AppModelField::Board),
         action: Action::Load(ActionLoad::CatalogsWithExtra(Selected {
             r#type: None,
             extra: vec![],
         })),
     });
     runtime.dispatch(RuntimeAction {
-        field: None,
+        field: Some(AppModelField::Board),
         action: Action::CatalogsWithExtra(ActionCatalogsWithExtra::LoadRange(0..8)),
+    });
+    runtime.dispatch(RuntimeAction {
+        field: Some(AppModelField::LocalSearch),
+        action: Action::Load(ActionLoad::LocalSearch),
     });
 
     // Load Discover's default type and catalog (first addon catalog, e.g. Movie / Popular).

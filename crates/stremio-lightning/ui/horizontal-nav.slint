@@ -7,11 +7,20 @@ import { Theme } from "theme.slint";
 
 component SearchBar inherits Rectangle {
     in property <length> rem-size: 14px;
+    in-out property <string> query;
+    in property <bool> active: false;
+    callback query-changed(string);
+    callback submit(string);
+    callback clear-query();
+    callback focus-bar();
     property <length> px: root.rem-size / 14;
     width: 420 * root.px;
     height: 46 * root.px;
     public function focus-search() {
         search-input.focus();
+    }
+    public function blur-search() {
+        search-input.clear-focus();
     }
 
     search-bar-container := Rectangle {
@@ -31,6 +40,25 @@ component SearchBar inherits Rectangle {
             font-size: root.rem-size;
             font-weight: 500;
             color: ClassStyles.color-or(ClassStyles.search-input, Theme.text);
+            text <=> root.query;
+            edited => { root.query-changed(self.text); }
+            accepted => { root.submit(self.text); }
+            changed has-focus => {
+                if (self.has-focus) {
+                    root.focus-bar();
+                }
+            }
+        }
+        if !root.active: TouchArea {
+            x: 0px;
+            y: 0px;
+            width: 354 * root.px;
+            height: parent.height;
+            mouse-cursor: text;
+            clicked => {
+                root.focus-bar();
+                search-input.focus();
+            }
         }
         if search-input.text == "": placeholder-label := Text {
             x: 28 * root.px;
@@ -50,7 +78,7 @@ component SearchBar inherits Rectangle {
             visible: !ClassStyles.submit-button-container.hidden;
 
             icon := Image {
-                source: @image-url("icons/search.svg");
+                source: root.query != "" ? @image-url("icons/close.svg") : @image-url("icons/search.svg");
                 x: 21 * root.px;
                 y: 11 * root.px;
                 width: 24 * root.px;
@@ -58,6 +86,17 @@ component SearchBar inherits Rectangle {
                 colorize: ClassStyles.color-or(ClassStyles.icon, Theme.search-icon);
                 opacity: ClassStyles.icon.has-color ? 0.6 : 1.0;
                 visible: !ClassStyles.icon.hidden;
+            }
+            TouchArea {
+                mouse-cursor: root.query != "" ? pointer : text;
+                clicked => {
+                    if (root.query != "") {
+                        root.clear-query();
+                    } else {
+                        root.focus-bar();
+                    }
+                    search-input.focus();
+                }
             }
         }
     }
@@ -102,6 +141,8 @@ component NavButton inherits Rectangle {
 export component HorizontalNavBar inherits Rectangle {
     in property <length> rem-size: 14px;
     in property <bool> show-search: true;
+    in property <bool> search-active: false;
+    in-out property <string> search-query;
     in property <bool> show-back: false;
     in property <bool> bare: false;
     in property <bool> show-wrap: false;
@@ -110,11 +151,19 @@ export component HorizontalNavBar inherits Rectangle {
     callback user-avatar-clicked();
     callback toggle-wrap();
     callback back-clicked();
+    callback search-changed(string);
+    callback search-submit(string);
+    callback search-clear();
+    callback search-focus();
     in property <int> focus-search-seq: 0;
+    in property <int> blur-search-seq: 0;
     changed focus-search-seq => {
         if (root.show-search) {
             search-bar.focus-search();
         }
+    }
+    changed blur-search-seq => {
+        search-bar.blur-search();
     }
 
     property <length> px: root.rem-size / 14;
@@ -173,8 +222,14 @@ export component HorizontalNavBar inherits Rectangle {
         search-bar := SearchBar {
             visible: root.show-search;
             rem-size: root.rem-size;
+            query <=> root.search-query;
+            active: root.search-active;
             x: 6 * root.rem-size + (root.width - root.rem-size - 9.5 * root.rem-size - 6 * root.rem-size - self.width) / 2;
             y: 16 * root.px;
+            query-changed(text) => { root.search-changed(text); }
+            submit(text) => { root.search-submit(text); }
+            clear-query => { root.search-clear(); }
+            focus-bar => { root.search-focus(); }
         }
 
         buttons-container := Rectangle {

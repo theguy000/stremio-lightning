@@ -1,0 +1,191 @@
+// Based on stremio-web (https://github.com/Stremio/stremio-web),
+// Copyright (C) 2017-2024 Smart code 203358507.
+// Layout numbers from src/components/MetaRow/styles.less & MetaRowPlaceholder/styles.less.
+// Licence basis: ../THIRD_PARTY_NOTICES.md.
+import { ClassStyles } from "class-styles.slint";
+import { MetaItem, PosterData } from "primitives/meta-item.slint";
+import { Theme } from "theme.slint";
+
+export struct CatalogRow {
+    title: string,
+    shape: string,
+    menu: bool,
+    loading: bool,
+    error: string,
+    can-see-all: bool,
+    cards: [PosterData],
+}
+
+export component MetaRow inherits Rectangle {
+    in property <CatalogRow> catalog;
+    in property <length> rem-size;
+    in property <int> visible-items;
+    in property <bool> row-visible: true;
+    in property <length> viewport-width;
+    in property <length> viewport-height;
+    callback open-item(string, string, string);
+    callback item-action(string, string);
+    callback see-all();
+
+    property <float> poster-shape-ratio: Theme.poster-ratio(root.catalog.shape);
+    property <length> item-width: root.width / root.visible-items;
+    property <length> item-height: 2 * root.rem-size
+        + (root.item-width - 2 * root.rem-size) * root.poster-shape-ratio
+        + 4 * root.rem-size;
+    property <length> error-height: 3.6 * root.rem-size;
+    height: root.catalog.error != ""
+        ? 2.75 * root.rem-size + root.error-height
+        : 2.75 * root.rem-size + root.item-height;
+
+    header-container := Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: 2.5 * root.rem-size;
+        background: ClassStyles.background-or(ClassStyles.header-container, transparent);
+        opacity: ClassStyles.opacity-or(ClassStyles.header-container, 1.0);
+        visible: !ClassStyles.header-container.hidden;
+
+        title-container := Text {
+            x: root.rem-size;
+            y: 0px;
+            width: see-all-container.visible
+                ? see-all-container.x - 2 * root.rem-size
+                : parent.width - 2 * root.rem-size;
+            height: parent.height;
+            text: root.catalog.title;
+            vertical-alignment: center;
+            overflow: elide;
+            font-size: 1.6 * root.rem-size;
+            font-weight: 500;
+            color: root.catalog.loading
+                ? Theme.placeholder
+                : ClassStyles.color-or(ClassStyles.title-container, Theme.text);
+            opacity: ClassStyles.opacity-or(ClassStyles.title-container, 1.0);
+            visible: !ClassStyles.title-container.hidden;
+        }
+
+        see-all-container := Rectangle {
+            width: see-all-layout.preferred-width;
+            height: 2.5 * root.rem-size;
+            x: parent.width - self.width - root.rem-size;
+            y: 0px;
+            border-radius: 2.5 * root.rem-size;
+            background: see-all-touch.has-hover
+                ? Theme.overlay
+                : ClassStyles.background-or(ClassStyles.see-all-container, transparent);
+            opacity: see-all-touch.has-hover
+                ? 1.0
+                : ClassStyles.opacity-or(ClassStyles.see-all-container, 0.6);
+            visible: !ClassStyles.see-all-container.hidden
+                && !root.catalog.loading
+                && root.catalog.can-see-all;
+
+            see-all-layout := HorizontalLayout {
+                padding-left: root.rem-size;
+                padding-right: 0.5 * root.rem-size;
+                spacing: 0.5 * root.rem-size;
+
+                label := Text {
+                    text: "See All";
+                    vertical-alignment: center;
+                    font-size: root.rem-size;
+                    font-weight: 500;
+                    color: ClassStyles.color-or(ClassStyles.see-all-container, Theme.text);
+                }
+                icon := Image {
+                    source: @image-url("icons/chevron-forward.svg");
+                    width: 1.5 * root.rem-size;
+                    colorize: ClassStyles.color-or(ClassStyles.see-all-container, Theme.text);
+                }
+            }
+
+            see-all-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.see-all(); }
+            }
+        }
+    }
+
+    if root.catalog.error != "": Text {
+        x: root.rem-size;
+        y: 2.75 * root.rem-size;
+        width: parent.width - 2 * root.rem-size;
+        height: root.error-height;
+        text: root.catalog.error;
+        font-size: 1.3 * root.rem-size;
+        color: Theme.text;
+        opacity: 0.6;
+        wrap: word-wrap;
+        overflow: elide;
+    }
+
+    if root.catalog.loading && root.catalog.error == "": Rectangle {
+        x: 0px;
+        y: 2.75 * root.rem-size;
+        width: parent.width;
+        height: root.item-height;
+
+        for idx in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]: Rectangle {
+            x: idx * root.item-width;
+            y: 0px;
+            width: root.item-width;
+            height: root.item-height;
+            visible: idx < root.visible-items;
+
+            Rectangle {
+                x: root.rem-size;
+                y: root.rem-size;
+                width: parent.width - 2 * root.rem-size;
+                height: (parent.width - 2 * root.rem-size) * root.poster-shape-ratio;
+                border-radius: 0.75 * root.rem-size;
+                background: Theme.placeholder-background;
+            }
+            Rectangle {
+                x: root.rem-size + (parent.width - 2 * root.rem-size) * 0.2;
+                y: root.rem-size + (parent.width - 2 * root.rem-size) * root.poster-shape-ratio + 1.2 * root.rem-size;
+                width: (parent.width - 2 * root.rem-size) * 0.6;
+                height: 1.2 * root.rem-size;
+                border-radius: 0.375 * root.rem-size;
+                background: Theme.placeholder-background;
+            }
+        }
+    }
+
+    if !root.catalog.loading && root.catalog.error == "": meta-items-container := Rectangle {
+        x: 0px;
+        y: 2.75 * root.rem-size;
+        width: parent.width;
+        height: root.item-height;
+        background: ClassStyles.background-or(ClassStyles.meta-items-container, transparent);
+        opacity: ClassStyles.opacity-or(ClassStyles.meta-items-container, 1.0);
+        visible: !ClassStyles.meta-items-container.hidden;
+
+        for card[index] in root.catalog.cards: Rectangle {
+            x: index * root.item-width;
+            y: 0px;
+            width: root.item-width;
+            height: root.item-height;
+
+            if root.row-visible && index < root.visible-items: MetaItem {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                card: card;
+                rem-size: root.rem-size;
+                poster-shape-ratio: root.poster-shape-ratio;
+                menu-enabled: root.catalog.menu;
+                dismissable: root.catalog.menu;
+                viewport-width: root.viewport-width;
+                viewport-height: root.viewport-height;
+                clicked => {
+                    root.open-item(card.item-id, card.kind, card.title);
+                }
+                item-action(action) => {
+                    root.item-action(card.item-id, action);
+                }
+            }
+        }
+    }
+}

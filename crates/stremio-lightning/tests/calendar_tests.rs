@@ -67,6 +67,8 @@ fn runtime() -> (Arc<app::AppRuntime>, Events) {
             DismissedEventsBucket::new(uid),
         ),
         board: Default::default(),
+        search: Default::default(),
+        local_search: Default::default(),
         calendar: Default::default(),
         continue_watching_preview,
         discover,

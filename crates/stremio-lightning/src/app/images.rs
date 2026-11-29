@@ -3,7 +3,7 @@
 
 use super::{ActiveScreen, Snapshot};
 use crate::plumbing::images::backdrop_key;
-use crate::screens::{board, discover, library};
+use crate::screens::{board, discover, library, search};
 
 /// Every image the active screen wants now or is about to want (such as the player drawer's other
 /// Seasons). Inactive tabs are not prefetched ahead of time, keeping memory bounded to the active
@@ -62,6 +62,7 @@ pub(crate) fn shown_images(
                 .collect()
         }
         ActiveScreen::Mods => Vec::new(),
+        ActiveScreen::Search => search::card_images(&snapshot.search).collect(),
     }
 }
 
