@@ -18,6 +18,8 @@ pub mod local_settings;
 pub mod logs;
 pub(crate) mod oauth;
 pub mod player;
+pub mod profile_avatars;
+pub mod profile_store;
 pub(crate) mod rotating_log;
 pub(crate) mod sanitize;
 mod server_child;

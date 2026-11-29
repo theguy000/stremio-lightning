@@ -1,6 +1,7 @@
 // Based on stremio-web Menu.tsx/less, AccountRow.tsx/less, and SearchField.tsx/less.
 import { ClassStyles } from "../class-styles.slint";
 import { Theme } from "../theme.slint";
+import { ProfilesUi } from "profiles-types.slint";
 import { SettingsUi } from "types.slint";
 
 component NavGroupLabel inherits Rectangle {
@@ -66,6 +67,8 @@ component NavItem inherits Rectangle {
     }
     touch := TouchArea {
         mouse-cursor: pointer;
+        accessible-role: button;
+        accessible-label: root.label;
         clicked => { root.clicked(); }
     }
 }
@@ -122,7 +125,7 @@ export component SettingsMenu inherits Rectangle {
                             clip: true;
 
                             Image {
-                                source: @image-url("../images/anonymous.png");
+                                source: ProfilesUi.active-has-avatar ? ProfilesUi.active-avatar : @image-url("../images/anonymous.png");
                                 x: 2px; y: 2px;
                                 width: parent.width - 4px;
                                 height: parent.height - 4px;
@@ -249,7 +252,15 @@ export component SettingsMenu inherits Rectangle {
                 NavItem { label: "Streaming"; icon: @image-url("../icons/network.svg"); selected: root.selected == "streaming"; rem-size: root.rem-size; clicked => { root.navigate("streaming"); } }
             }
 
-            // Group 3: Help
+            // Group 3: Account
+            Rectangle { height: 1.5 * root.rem-size; }
+            VerticalLayout {
+                spacing: 0.15 * root.rem-size;
+                NavGroupLabel { label: "ACCOUNT"; rem-size: root.rem-size; }
+                NavItem { label: "Manage Profiles"; icon: @image-url("../icons/person-outline.svg"); selected: root.selected == "profiles"; rem-size: root.rem-size; clicked => { root.navigate("profiles"); } }
+            }
+
+            // Group 4: Help
             Rectangle { height: 1.5 * root.rem-size; }
             VerticalLayout {
                 spacing: 0.15 * root.rem-size;

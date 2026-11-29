@@ -14,6 +14,9 @@ mod player;
 mod player_skip;
 mod player_skip_panel;
 mod player_tracks;
+mod profiles;
+mod profiles_avatars;
+mod profiles_pin;
 mod search;
 mod settings_actions;
 mod settings_auth;
@@ -242,6 +245,8 @@ pub(crate) fn wire(window: &MainWindow, wiring: Wiring) {
     settings_actions::wire(window, &wiring);
     spotlight::wire(window, &wiring);
     content_settings::wire(window, &wiring);
+    profiles::wire(window, &wiring);
+    profiles_pin::wire(window, &wiring);
     search::wire(window, &wiring);
     mods::wire(window, &wiring);
     logs_about::wire(window, &wiring);

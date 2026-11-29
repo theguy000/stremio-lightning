@@ -1,0 +1,80 @@
+// Shared Manage Profiles data structs and Slint global (ADR 0003).
+import { SelectInputData } from "../multiselect-menu.slint";
+
+export struct AvatarOption {
+    id: string,
+    label: string,
+    key: string,
+    stremio-index: int,
+    has-image: bool,
+    image: image,
+}
+
+export struct ProfileItem {
+    id: string,
+    name: string,
+    is-primary: bool,
+    is-active: bool,
+    has-pin: bool,
+    has-avatar: bool,
+    avatar: image,
+}
+
+export global ProfilesUi {
+    in-out property <[ProfileItem]> profiles;
+    in-out property <[AvatarOption]> classic-avatars;
+    in-out property <[AvatarOption]> character-avatars;
+    in-out property <[AvatarOption]> stremio-avatars-row1;
+    in-out property <[AvatarOption]> stremio-avatars-row2;
+    in-out property <string> account-key: "";
+    in-out property <string> active-profile-id: "primary";
+    in-out property <string> active-profile-name: "Admin";
+    in-out property <bool> active-has-avatar: false;
+    in-out property <image> active-avatar;
+    in-out property <string> selected-id: "primary";
+    in-out property <bool> add-mode: false;
+    in-out property <bool> can-add: true;
+    in-out property <bool> at-limit: false;
+    in-out property <string> draft-name: "";
+    in-out property <bool> selected-is-primary: true;
+    in-out property <bool> selected-is-active: true;
+    in-out property <bool> selected-has-pin: false;
+    in-out property <bool> selected-has-avatar: false;
+    in-out property <image> selected-avatar;
+    in-out property <string> selected-avatar-key: "svg:smile-blue";
+    in-out property <bool> avatars-expanded: true;
+    in-out property <bool> delete-confirm: false;
+
+    in-out property <bool> pin-editing: false;
+    in-out property <string> draft-pin: "";
+    in-out property <string> draft-confirm-pin: "";
+    in-out property <string> pin-error: "";
+    in-out property <SelectInputData> lock-timeout;
+    in-out property <bool> ask-pin-on-startup: false;
+
+    in-out property <bool> pin-modal-open: false;
+    in-out property <bool> pin-modal-blocking: false;
+    in-out property <string> pin-modal-target-id: "";
+    in-out property <string> pin-modal-name: "";
+    in-out property <bool> pin-modal-has-avatar: false;
+    in-out property <image> pin-modal-avatar;
+    in-out property <string> pin-modal-input: "";
+    in-out property <string> pin-modal-error: "";
+
+    callback select-profile(string);
+    callback start-add();
+    callback create-profile(string) -> bool;
+    callback rename-profile(string, string);
+    callback switch-profile(string);
+    callback delete-profile(string);
+    callback select-svg-avatar(string);
+    callback select-stremio-avatar(int);
+    callback pick-local-avatar();
+    callback save-pin(string, string, string) -> bool;
+    callback remove-pin(string);
+    callback select-lock-timeout(int);
+    callback toggle-ask-pin-on-startup(bool);
+    callback submit-pin-unlock(string);
+    callback cancel-pin-unlock();
+    pure callback sanitize-pin(string) -> string;
+}

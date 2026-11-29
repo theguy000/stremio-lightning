@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#115e59"/>
+    </linearGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#ea580c"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" fill="url(#bg)"/>
+  <circle cx="64" cy="70" r="52" fill="#2dd4bf" opacity="0.12"/>
+  <path d="M38 128 C42 104 86 104 90 128 Z" fill="#ea580c"/>
+  <path d="M50 128 C53 111 75 111 78 128 Z" fill="#fff7ed"/>
+  <path d="M24 62 L28 18 C28 14 34 13 37 16 L60 40 Z" fill="#ea580c"/>
+  <path d="M104 62 L100 18 C100 14 94 13 91 16 L68 40 Z" fill="#ea580c"/>
+  <path d="M28 24 L29 18 C29 15 33 14 36 16 L43 24 Z" fill="#292524"/>
+  <path d="M100 24 L99 18 C99 15 95 14 92 16 L85 24 Z" fill="#292524"/>
+  <path d="M32 54 L35 28 L52 44 Z" fill="#ffedd5"/>
+  <path d="M96 54 L93 28 L76 44 Z" fill="#ffedd5"/>
+  <path d="M22 68 C22 44 42 34 64 34 C86 34 106 44 106 68 C106 88 86 105 64 105 C42 105 22 88 22 68 Z" fill="url(#fur)"/>
+  <path d="M22 70 C34 70 46 78 52 94 L64 105 C42 105 22 90 22 70 Z" fill="#fff7ed"/>
+  <path d="M106 70 C94 70 82 78 76 94 L64 105 C86 105 106 90 106 70 Z" fill="#fff7ed"/>
+  <ellipse cx="64" cy="88" rx="18" ry="15" fill="#fff7ed"/>
+  <circle cx="47" cy="66" r="7.5" fill="#1c1917"/>
+  <circle cx="81" cy="66" r="7.5" fill="#1c1917"/>
+  <circle cx="44.5" cy="63.5" r="2.6" fill="#ffffff"/>
+  <circle cx="78.5" cy="63.5" r="2.6" fill="#ffffff"/>
+  <circle cx="49" cy="68.5" r="1.1" fill="#ffffff" opacity="0.8"/>
+  <circle cx="83" cy="68.5" r="1.1" fill="#ffffff" opacity="0.8"/>
+  <ellipse cx="38" cy="76" rx="5" ry="3" fill="#fda4af" opacity="0.6"/>
+  <ellipse cx="90" cy="76" rx="5" ry="3" fill="#fda4af" opacity="0.6"/>
+  <ellipse cx="64" cy="81" rx="6.5" ry="4.5" fill="#1c1917"/>
+  <ellipse cx="62.5" cy="79.5" rx="2.2" ry="1.2" fill="#ffffff" opacity="0.5"/>
+  <path d="M56 89 Q64 95 72 89" fill="none" stroke="#44403c" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

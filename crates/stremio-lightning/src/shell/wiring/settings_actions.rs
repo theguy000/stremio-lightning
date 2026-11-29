@@ -147,8 +147,18 @@ impl Wiring {
             return;
         };
         let view = self.app.settings().view();
-        let hits =
-            settings::search_settings(&query, view.logged_in, view.streaming.status == "online");
+        let profile_names: Vec<(String, String)> = view
+            .profiles
+            .profiles
+            .iter()
+            .map(|p| (p.id.clone(), p.name.clone()))
+            .collect();
+        let hits = settings::search_with_profiles(
+            &query,
+            view.logged_in,
+            view.streaming.status == "online",
+            &profile_names,
+        );
         let rows: Vec<SettingsSearchHit> = hits
             .into_iter()
             .map(|h| SettingsSearchHit {

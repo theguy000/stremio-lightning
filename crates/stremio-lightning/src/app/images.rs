@@ -3,6 +3,7 @@
 
 use super::{ActiveScreen, Snapshot};
 use crate::plumbing::images::backdrop_key;
+use crate::screens::settings::profile_avatars;
 use crate::screens::{board, discover, library, search};
 
 /// Every image the active screen wants now or is about to want (such as the player drawer's other
@@ -16,6 +17,11 @@ pub(crate) fn snapshot_images(
     selected: usize,
 ) -> Vec<String> {
     let mut urls = shown_images(snapshot, screen, board_view, visible, selected);
+    if let Some(url) = profile_avatars::active_stremio_avatar_url(&snapshot.settings.profiles) {
+        if !urls.iter().any(|u| u == &url) {
+            urls.push(url);
+        }
+    }
     if snapshot.player.open || screen == ActiveScreen::Player {
         urls.extend(snapshot.player.every_thumbnail.iter().cloned());
     }
@@ -59,9 +65,14 @@ pub(crate) fn shown_images(
                 .chain(cnt.search_items.iter().filter_map(|i| i.icon.as_ref()))
                 .chain(cnt.stream_items.iter().filter_map(|i| i.icon.as_ref()))
                 .cloned()
+                .chain(profile_avatars::all_stremio_avatar_urls())
                 .collect()
         }
-        ActiveScreen::Mods => Vec::new(),
+        ActiveScreen::Mods => {
+            profile_avatars::active_stremio_avatar_url(&snapshot.settings.profiles)
+                .into_iter()
+                .collect()
+        }
         ActiveScreen::Search => search::card_images(&snapshot.search).collect(),
     }
 }

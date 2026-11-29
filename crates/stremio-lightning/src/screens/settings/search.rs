@@ -55,6 +55,9 @@ streaming|cache|Cache size|This device › Streaming|disk storage caching
 streaming|drive|Caching drive|This device › Streaming|cache folder location disk directory
 streaming|torrent|Torrent profile|This device › Streaming|peers speed
 streaming|transcode|Transcode profile|This device › Streaming|video convert
+profiles||Manage Profiles|Account|profiles avatar name switch local users
+profiles|add|Add profile|Account › Manage Profiles|new create profile user
+profiles|pin|Security PIN|Account › Manage Profiles|pin lock code timeout security
 account||Account|Account|profile email login logout sign out
 account|password|Password|Account|change reset security
 account|export|Export user data|Account|download gdpr backup
@@ -66,6 +69,15 @@ help|support|Contact support|Help and about|zendesk help
 help|legal|Terms of Service|Help and about|privacy policy source code";
 
 pub fn search(query: &str, logged_in: bool, server_online: bool) -> Vec<SearchHit> {
+    search_with_profiles(query, logged_in, server_online, &[])
+}
+
+pub fn search_with_profiles(
+    query: &str,
+    logged_in: bool,
+    server_online: bool,
+    profile_names: &[(String, String)],
+) -> Vec<SearchHit> {
     let tokens: Vec<String> = query
         .to_lowercase()
         .split(|c: char| !c.is_alphanumeric() && c != '%')
@@ -115,5 +127,26 @@ pub fn search(query: &str, logged_in: bool, server_online: bool) -> Vec<SearchHi
             page: page.to_owned(),
             row: row.to_owned(),
         })
+        .chain(profile_names.iter().filter_map(|(id, name)| {
+            let words: Vec<String> = name
+                .to_lowercase()
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .collect();
+            if tokens
+                .iter()
+                .all(|t| words.iter().any(|w| w.starts_with(t.as_str())))
+            {
+                Some(SearchHit {
+                    label: name.clone(),
+                    crumb: "Account › Manage Profiles".to_owned(),
+                    page: "profiles".to_owned(),
+                    row: format!("profile:{id}"),
+                })
+            } else {
+                None
+            }
+        }))
         .collect()
 }

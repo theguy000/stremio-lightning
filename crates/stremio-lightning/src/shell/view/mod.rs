@@ -9,6 +9,8 @@ mod content_settings;
 mod details_player;
 mod mods;
 mod mods_logs;
+pub(crate) mod profile_svg;
+mod profiles;
 mod search;
 mod settings;
 pub(crate) mod spotlight;
@@ -33,7 +35,7 @@ pub(crate) fn apply_dirty(window: &MainWindow, app: &App) -> ScreenMask {
         return mask;
     }
     let snapshot = app.snapshot();
-    apply_mask(window, &snapshot, mask, app.images());
+    apply_mask(window, &snapshot, mask, app.data_dir(), app.images());
     mask
 }
 
@@ -41,6 +43,7 @@ pub(crate) fn apply_mask(
     window: &MainWindow,
     snapshot: &Snapshot,
     mask: ScreenMask,
+    data_dir: &std::path::Path,
     images: &Images,
 ) {
     sync::prune_slint_images(images);
@@ -63,7 +66,7 @@ pub(crate) fn apply_mask(
             .set_data(browse::calendar_view(&snapshot.calendar, images));
     }
     if mask.contains(ScreenMask::SETTINGS) {
-        apply_settings(window, &snapshot.settings, images);
+        apply_settings(window, &snapshot.settings, data_dir, images);
         window
             .global::<DetailsUi>()
             .set_wrap_streams(snapshot.settings.wrap_streams);

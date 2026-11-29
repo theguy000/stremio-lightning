@@ -6,6 +6,8 @@ import { Theme } from "theme.slint";
 import { SettingsMenu } from "settings/menu.slint";
 import { AccountPage, HelpPage, SearchResultsPage } from "settings/pages-account.slint";
 import { ContentPage } from "settings/content.slint";
+import { ManageProfilesPage } from "settings/profiles.slint";
+import { AvatarOption, ProfileItem, ProfilesUi } from "settings/profiles-types.slint";
 import { IntegrationsPage, InterfacePage, PlayerPage } from "settings/pages-core.slint";
 import { StreamingPage } from "settings/page-streaming.slint";
 import { DevicePage } from "settings/pages-device.slint";
@@ -24,7 +26,10 @@ import {
 } from "settings/types.slint";
 
 export {
+    AvatarOption,
     ContentOrganizeRow,
+    ProfileItem,
+    ProfilesUi,
     ServerUrlRow,
     SettingsSearchHit,
     SettingsUi,
@@ -135,6 +140,7 @@ export component SettingsContent inherits Rectangle {
             if !root.searching && SettingsUi.active-page == "integrations": IntegrationsPage { rem-size: root.rem-size; }
             if !root.searching && SettingsUi.active-page == "device": DevicePage { rem-size: root.rem-size; }
             if !root.searching && SettingsUi.active-page == "streaming": StreamingPage { rem-size: root.rem-size; }
+            if !root.searching && SettingsUi.active-page == "profiles": ManageProfilesPage { rem-size: root.rem-size; }
             if !root.searching && SettingsUi.active-page == "account": AccountPage {
                 rem-size: root.rem-size;
                 log-in => { root.log-in(); }

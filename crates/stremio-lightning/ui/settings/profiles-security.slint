@@ -1,0 +1,190 @@
+// Security PIN card matching Stremio Web PinSection.
+import { Theme } from "../theme.slint";
+import { SettingsGroup, SettingsRow, SettingsRowButton } from "primitives.slint";
+import { SettingsSelectControl, SettingsToggle } from "scale.slint";
+import { ProfilesUi } from "profiles-types.slint";
+import { SettingsUi } from "types.slint";
+
+component PinFieldBox inherits VerticalLayout {
+    in property <length> rem-size;
+    in property <string> label;
+    in-out property <string> value;
+    callback submitted();
+
+    spacing: 0.4 * root.rem-size;
+    alignment: start;
+
+    Text {
+        text: root.label;
+        font-size: 0.875 * root.rem-size;
+        color: Theme.text;
+        opacity: 0.65;
+    }
+
+    Rectangle {
+        width: 11 * root.rem-size;
+        height: 3 * root.rem-size;
+        border-radius: 0.75 * root.rem-size;
+        background: Theme.overlay;
+        border-width: 2px;
+        border-color: pin-in.has-focus ? Theme.text : transparent;
+
+        if root.value == "": Text {
+            x: 1 * root.rem-size;
+            width: parent.width - 2 * root.rem-size;
+            height: parent.height;
+            vertical-alignment: center;
+            text: "4-digit PIN";
+            font-size: 0.95 * root.rem-size;
+            color: Theme.placeholder;
+        }
+
+        pin-in := TextInput {
+            x: 1 * root.rem-size;
+            width: parent.width - 2 * root.rem-size;
+            height: parent.height;
+            vertical-alignment: center;
+            single-line: true;
+            input-type: password;
+            font-size: 1.05 * root.rem-size;
+            color: Theme.text;
+            text <=> root.value;
+            edited => { root.value = ProfilesUi.sanitize-pin(self.text); }
+            accepted => { root.submitted(); }
+        }
+    }
+}
+
+export component ProfileSecurityGroup inherits SettingsGroup {
+    title: "Security";
+
+    property <string> pin-action-label: (ProfilesUi.selected-has-pin && !ProfilesUi.add-mode)
+        ? "Change the PIN"
+        : "Set a PIN";
+    property <bool> show-timeout: !ProfilesUi.add-mode
+        && (ProfilesUi.selected-has-pin || ProfilesUi.profiles.length > 1 || ProfilesUi.ask-pin-on-startup);
+
+    SettingsRow {
+        rem-size: root.rem-size;
+        label: "PIN";
+        description: ProfilesUi.add-mode
+            ? "Optional. Lock the profile with 4-digit code"
+            : (ProfilesUi.selected-has-pin
+                ? "This profile is locked with a 4-digit code."
+                : "Lock the profile with 4-digit code");
+        first: true;
+        last: !root.show-timeout && !ProfilesUi.pin-editing && !ProfilesUi.add-mode;
+        highlighted: SettingsUi.hit-row == "pin";
+
+        if !ProfilesUi.add-mode && !ProfilesUi.pin-editing: HorizontalLayout {
+            spacing: 0.5 * root.rem-size;
+            alignment: end;
+
+            if ProfilesUi.selected-has-pin: SettingsRowButton {
+                rem-size: root.rem-size;
+                label: "Remove PIN";
+                clicked => { ProfilesUi.remove-pin(ProfilesUi.selected-id); }
+            }
+
+            SettingsRowButton {
+                rem-size: root.rem-size;
+                label: root.pin-action-label;
+                clicked => {
+                    ProfilesUi.draft-pin = "";
+                    ProfilesUi.draft-confirm-pin = "";
+                    ProfilesUi.pin-error = "";
+                    ProfilesUi.pin-editing = true;
+                }
+            }
+        }
+    }
+
+    if ProfilesUi.pin-editing || ProfilesUi.add-mode: Rectangle {
+        VerticalLayout {
+            padding-left: 1.25 * root.rem-size;
+            padding-right: 1.25 * root.rem-size;
+            padding-top: 0.75 * root.rem-size;
+            padding-bottom: 1.25 * root.rem-size;
+            spacing: 0.85 * root.rem-size;
+
+            HorizontalLayout {
+                spacing: 1.25 * root.rem-size;
+                alignment: start;
+
+                PinFieldBox {
+                    rem-size: root.rem-size;
+                    label: root.pin-action-label;
+                    value <=> ProfilesUi.draft-pin;
+                }
+
+                PinFieldBox {
+                    rem-size: root.rem-size;
+                    label: "Repeat PIN";
+                    value <=> ProfilesUi.draft-confirm-pin;
+                    submitted => {
+                        if (!ProfilesUi.add-mode) {
+                            ProfilesUi.save-pin(ProfilesUi.selected-id, ProfilesUi.draft-pin, ProfilesUi.draft-confirm-pin);
+                        }
+                    }
+                }
+            }
+
+            if ProfilesUi.pin-error != "": Text {
+                text: ProfilesUi.pin-error;
+                font-size: 0.9 * root.rem-size;
+                color: Theme.accent-red;
+            }
+
+            if !ProfilesUi.add-mode: HorizontalLayout {
+                spacing: 0.5 * root.rem-size;
+                alignment: end;
+
+                SettingsRowButton {
+                    rem-size: root.rem-size;
+                    label: "Cancel";
+                    clicked => {
+                        ProfilesUi.draft-pin = "";
+                        ProfilesUi.draft-confirm-pin = "";
+                        ProfilesUi.pin-error = "";
+                        ProfilesUi.pin-editing = false;
+                    }
+                }
+
+                SettingsRowButton {
+                    rem-size: root.rem-size;
+                    label: "Save PIN";
+                    variant: "primary";
+                    clicked => {
+                        ProfilesUi.save-pin(ProfilesUi.selected-id, ProfilesUi.draft-pin, ProfilesUi.draft-confirm-pin);
+                    }
+                }
+            }
+        }
+    }
+
+    if root.show-timeout: SettingsRow {
+        rem-size: root.rem-size;
+        label: "Ask for PIN again after";
+        description: "Shared across local profiles on this device";
+
+        SettingsSelectControl {
+            rem-size: root.rem-size;
+            input: ProfilesUi.lock-timeout;
+            fallback-title: "On restart";
+            select(idx) => { ProfilesUi.select-lock-timeout(idx); }
+        }
+    }
+
+    if root.show-timeout: SettingsRow {
+        rem-size: root.rem-size;
+        label: "Ask for PIN on startup for the current profile";
+        description: "Lock the app on launch until the current profile's PIN is entered";
+        last: true;
+
+        SettingsToggle {
+            rem-size: root.rem-size;
+            checked: ProfilesUi.ask-pin-on-startup;
+            toggled(on) => { ProfilesUi.toggle-ask-pin-on-startup(on); }
+        }
+    }
+}
