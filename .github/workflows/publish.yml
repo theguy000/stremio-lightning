@@ -337,7 +337,8 @@ jobs:
           # Execute bundled helper binaries with a clean PATH to verify bundled dylibs resolve.
           PATH=/usr/bin:/bin "$APP/Contents/Resources/resources/ffmpeg" -version >/dev/null
           PATH=/usr/bin:/bin "$APP/Contents/Resources/resources/ffprobe" -version >/dev/null
-          PATH=/usr/bin:/bin "$APP/Contents/Resources/resources/stream-server" --help >/dev/null || true
+          test -x "$APP/Contents/Resources/resources/stream-server"
+          file "$APP/Contents/MacOS/stremio-lightning" "$APP/Contents/Resources/resources/stream-server"
 
       - name: Upload macOS DMG artifact
         uses: actions/upload-artifact@v4
