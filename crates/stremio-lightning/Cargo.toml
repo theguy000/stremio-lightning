@@ -6,11 +6,6 @@ license.workspace = true
 description = "Slint desktop client for Stremio, built on stremio-core"
 build = "build.rs"
 
-[[bin]]
-name = "stremio-lightning"
-path = "src/main.rs"
-test = false
-
 [dependencies]
 stremio-core = { git = "https://github.com/theguy000/stremio-core", branch = "fix/watched-bitfield-flate2", features = ["env-future-send", "derive"] }
 http = "1"

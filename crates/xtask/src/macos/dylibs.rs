@@ -15,6 +15,13 @@ pub struct MachoRoot<'a> {
     pub desired_rpath: &'a str,
 }
 
+struct QueueItem {
+    staged: PathBuf,
+    origin: PathBuf,
+    desired_rpath: String,
+    is_dylib: bool,
+}
+
 pub fn bundle_dependencies(
     bundle: &Path,
     roots: &[MachoRoot<'_>],
@@ -25,22 +32,26 @@ pub fn bundle_dependencies(
 
     let mut canonical_to_name: HashMap<PathBuf, String> = HashMap::new();
     let mut used_names: HashSet<String> = HashSet::new();
-    let mut queue: VecDeque<(PathBuf, PathBuf, String, bool)> = VecDeque::new();
+    let mut queue: VecDeque<QueueItem> = roots
+        .iter()
+        .map(|root| QueueItem {
+            staged: root.staged.clone(),
+            origin: root.origin.clone(),
+            desired_rpath: root.desired_rpath.to_string(),
+            is_dylib: false,
+        })
+        .collect();
 
-    for root in roots {
-        queue.push_back((
-            root.staged.clone(),
-            root.origin.clone(),
-            root.desired_rpath.to_string(),
-            false,
-        ));
-    }
-
-    while let Some((staged, origin, desired_rpath, is_dylib)) = queue.pop_front() {
-        let self_id = if is_dylib { otool_id(&origin)? } else { None };
-        let deps = otool_deps(&origin, self_id.as_deref())?;
-        let origin_rpaths = otool_rpaths(&origin)?;
-        let origin_dir = origin.parent().unwrap_or_else(|| Path::new("/"));
+    while let Some(item) = queue.pop_front() {
+        make_writable(&item.staged)?;
+        let self_id = if item.is_dylib {
+            otool_id(&item.origin)?
+        } else {
+            None
+        };
+        let deps = otool_deps(&item.origin, self_id.as_deref())?;
+        let origin_rpaths = otool_rpaths(&item.origin)?;
+        let origin_dir = item.origin.parent().unwrap_or_else(|| Path::new("/"));
 
         for dep in deps {
             if is_system_library(&dep) {
@@ -59,22 +70,29 @@ pub fn bundle_dependencies(
                 let dest = frameworks_dir.join(&name);
                 copy_file(&canonical, &dest)?;
                 make_writable(&dest)?;
-                run_install_name_tool([
-                    "-id".to_string(),
-                    format!("@rpath/{name}"),
-                    path_str(&dest),
-                ])?;
-                queue.push_back((dest, canonical.clone(), "@loader_path".to_string(), true));
+                run_program(
+                    "install_name_tool",
+                    ["-id", &format!("@rpath/{name}"), &path_str(&dest)],
+                )?;
+                queue.push_back(QueueItem {
+                    staged: dest,
+                    origin: canonical.clone(),
+                    desired_rpath: "@loader_path".to_string(),
+                    is_dylib: true,
+                });
                 name
             };
 
             let new_ref = format!("@rpath/{bundled_name}");
             if dep != new_ref {
-                run_install_name_tool(["-change".to_string(), dep, new_ref, path_str(&staged)])?;
+                run_program(
+                    "install_name_tool",
+                    ["-change", &dep, &new_ref, &path_str(&item.staged)],
+                )?;
             }
         }
 
-        rewrite_rpaths(&staged, &desired_rpath)?;
+        rewrite_rpaths(&item.staged, &item.desired_rpath)?;
     }
 
     Ok(())
@@ -183,15 +201,17 @@ fn rewrite_rpaths(staged: &Path, desired_rpath: &str) -> Result<()> {
         if rpath == desired_rpath {
             has_desired = true;
         } else if !rpath.starts_with('@') {
-            run_install_name_tool(["-delete_rpath".to_string(), rpath, path_str(staged)])?;
+            run_program(
+                "install_name_tool",
+                ["-delete_rpath", &rpath, &path_str(staged)],
+            )?;
         }
     }
     if !has_desired {
-        run_install_name_tool([
-            "-add_rpath".to_string(),
-            desired_rpath.to_string(),
-            path_str(staged),
-        ])?;
+        run_program(
+            "install_name_tool",
+            ["-add_rpath", desired_rpath, &path_str(staged)],
+        )?;
     }
     Ok(())
 }
@@ -252,10 +272,6 @@ fn run_otool<const N: usize>(args: [&str; N]) -> Result<String> {
         return Err(format!("otool {:?} failed: {}", args, stderr.trim()).into());
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-}
-
-fn run_install_name_tool<I: IntoIterator<Item = String>>(args: I) -> Result<()> {
-    run_program("install_name_tool", args)
 }
 
 pub fn make_writable(path: &Path) -> Result<()> {

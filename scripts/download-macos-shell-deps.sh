@@ -6,11 +6,14 @@
 set -euo pipefail
 
 # Headless macOS Apple Silicon build of stream-server mirrored at theguy000/stream-server.
-# Pinned by SHA-256; set STREAM_SERVER_BIN to use a local build during development.
+# Verifies against STREAM_SERVER_SHA256 when set, or against the release's SHA256SUMS.txt.
+# Set STREAM_SERVER_BIN to use a local build during development.
 STREAM_SERVER_VERSION="${STREAM_SERVER_VERSION:-v0.1.8-lightning.rc3}"
 STREAM_SERVER_SHA256="${STREAM_SERVER_SHA256:-}"
 STREAM_SERVER_ASSET="stream-server-macos-arm64-headless"
-STREAM_SERVER_URL="https://github.com/theguy000/stream-server/releases/download/$STREAM_SERVER_VERSION/$STREAM_SERVER_ASSET"
+STREAM_SERVER_RELEASE_BASE="https://github.com/theguy000/stream-server/releases/download/$STREAM_SERVER_VERSION"
+STREAM_SERVER_URL="$STREAM_SERVER_RELEASE_BASE/$STREAM_SERVER_ASSET"
+STREAM_SERVER_SUMS_URL="$STREAM_SERVER_RELEASE_BASE/SHA256SUMS.txt"
 
 MACOS_DIR="crates/stremio-lightning"
 TEMP_DIR=$(mktemp -d)
@@ -66,15 +69,25 @@ if [[ -n "${STREAM_SERVER_BIN:-}" ]]; then
         exit 1
     fi
     echo "==> Using local stream-server from $STREAM_SERVER_BIN"
+    rm -f "$MACOS_DIR/resources/stream-server"
     cp -L "$STREAM_SERVER_BIN" "$MACOS_DIR/resources/stream-server"
 else
     if [[ "$(uname -m)" != "arm64" ]]; then
         echo "ERROR: prebuilt macOS stream-server is arm64-only; set STREAM_SERVER_BIN for $(uname -m)" >&2
         exit 1
     fi
-    if [[ -z "$STREAM_SERVER_SHA256" ]]; then
-        echo "ERROR: STREAM_SERVER_SHA256 is not pinned yet. Tag $STREAM_SERVER_VERSION in theguy000/stream-server and record its SHA-256 in scripts/download-macos-shell-deps.sh, or pass STREAM_SERVER_BIN." >&2
-        exit 1
+    expected_sha="$STREAM_SERVER_SHA256"
+    if [[ -z "$expected_sha" ]]; then
+        echo "==> Fetching stream-server $STREAM_SERVER_VERSION SHA256SUMS.txt..."
+        if ! curl -fsSL "$STREAM_SERVER_SUMS_URL" -o "$TEMP_DIR/SHA256SUMS.txt"; then
+            echo "ERROR: Failed to download $STREAM_SERVER_SUMS_URL" >&2
+            exit 1
+        fi
+        expected_sha=$(awk -v asset="$STREAM_SERVER_ASSET" '$2 == asset || $2 == ("*" asset) {print $1; exit}' "$TEMP_DIR/SHA256SUMS.txt")
+        if [[ -z "$expected_sha" ]]; then
+            echo "ERROR: $STREAM_SERVER_ASSET not found in $STREAM_SERVER_SUMS_URL" >&2
+            exit 1
+        fi
     fi
     echo "==> Downloading stream-server $STREAM_SERVER_VERSION (macOS arm64)..."
     if ! curl -fsSL "$STREAM_SERVER_URL" -o "$TEMP_DIR/stream-server"; then
@@ -82,10 +95,11 @@ else
         exit 1
     fi
     actual_sha=$(shasum -a 256 "$TEMP_DIR/stream-server" | awk '{print $1}')
-    if [[ "$actual_sha" != "$STREAM_SERVER_SHA256" ]]; then
-        echo "ERROR: stream-server checksum mismatch (expected $STREAM_SERVER_SHA256, got $actual_sha)" >&2
+    if [[ "$actual_sha" != "$expected_sha" ]]; then
+        echo "ERROR: stream-server checksum mismatch (expected $expected_sha, got $actual_sha)" >&2
         exit 1
     fi
+    rm -f "$MACOS_DIR/resources/stream-server"
     cp "$TEMP_DIR/stream-server" "$MACOS_DIR/resources/stream-server"
 fi
 
@@ -93,9 +107,10 @@ FFMPEG_SRC=$(find_tool "${FFMPEG_BIN:-}" "ffmpeg")
 FFPROBE_SRC=$(find_tool "${FFPROBE_BIN:-}" "ffprobe")
 
 echo "==> Staging ffmpeg and ffprobe from Homebrew..."
+rm -f "$MACOS_DIR/resources/ffmpeg" "$MACOS_DIR/resources/ffprobe"
 cp -L "$FFMPEG_SRC" "$MACOS_DIR/resources/ffmpeg"
 cp -L "$FFPROBE_SRC" "$MACOS_DIR/resources/ffprobe"
-chmod +x \
+chmod 755 \
     "$MACOS_DIR/resources/stream-server" \
     "$MACOS_DIR/resources/ffmpeg" \
     "$MACOS_DIR/resources/ffprobe"

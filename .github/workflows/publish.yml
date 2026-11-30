@@ -302,8 +302,8 @@ jobs:
       - name: Validate Rust before packaging
         run: |
           cargo fmt --all -- --check
-          cargo clippy -j 1 --workspace --all-targets
-          cargo test -j 1 --workspace
+          cargo clippy --workspace --all-targets
+          cargo test --workspace
 
       - name: Download macOS shell dependencies
         run: cargo xtask setup-macos

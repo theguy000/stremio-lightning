@@ -14,6 +14,7 @@ use std::{
 };
 
 const MACOS_DEPLOYMENT_TARGET: &str = "12.0";
+const RUNTIME_BINS: [&str; 3] = ["stream-server", "ffmpeg", "ffprobe"];
 
 pub fn macos_dmg_name() -> String {
     let arch = match env::consts::ARCH {
@@ -49,9 +50,9 @@ pub fn package_macos() -> Result<()> {
     required_file(&info_plist, "restore assets/macos/Info.plist")?;
     required_file(&entitlements_src, "restore assets/macos/entitlements.plist")?;
     required_file(&icon_src, "restore assets/icons/128x128.png")?;
-    for name in ["stream-server", "ffmpeg", "ffprobe"] {
+    for name in RUNTIME_BINS {
         required_executable_file(
-            native_dir.join(format!("resources/{name}")),
+            native_dir.join("resources").join(name),
             "cargo xtask setup-macos",
         )?;
     }
@@ -76,7 +77,7 @@ pub fn package_macos() -> Result<()> {
     stage_runtime_bins(
         &native_dir.join("resources"),
         &staged_resources,
-        &["stream-server", "ffmpeg", "ffprobe"],
+        &RUNTIME_BINS,
         true,
     )?;
     chmod_executable(&executable)?;
@@ -86,28 +87,18 @@ pub fn package_macos() -> Result<()> {
 
     println!("==> Bundling transitive Mach-O dylibs...");
     let search_dirs = macos_library_search_dirs(&mpv_library);
-    let macho_roots = [
-        MachoRoot {
-            staged: executable.clone(),
-            origin: built_bin,
-            desired_rpath: "@executable_path/../Frameworks",
-        },
-        MachoRoot {
-            staged: staged_resources.join("ffmpeg"),
-            origin: native_dir.join("resources/ffmpeg"),
+    let mut macho_roots = vec![MachoRoot {
+        staged: executable.clone(),
+        origin: built_bin,
+        desired_rpath: "@executable_path/../Frameworks",
+    }];
+    for name in RUNTIME_BINS {
+        macho_roots.push(MachoRoot {
+            staged: staged_resources.join(name),
+            origin: native_dir.join("resources").join(name),
             desired_rpath: "@executable_path/../../Frameworks",
-        },
-        MachoRoot {
-            staged: staged_resources.join("ffprobe"),
-            origin: native_dir.join("resources/ffprobe"),
-            desired_rpath: "@executable_path/../../Frameworks",
-        },
-        MachoRoot {
-            staged: staged_resources.join("stream-server"),
-            origin: native_dir.join("resources/stream-server"),
-            desired_rpath: "@executable_path/../../Frameworks",
-        },
-    ];
+        });
+    }
     bundle_dependencies(&bundle, &macho_roots, &search_dirs)?;
 
     println!("==> Verifying macOS bundle linkage...");
@@ -176,13 +167,18 @@ fn sign_bundle(bundle: &Path, entitlements: &Path) -> Result<()> {
         .unwrap_or_else(|| "-".to_string());
     let hardened = identity != "-";
 
-    // Sign bottom-up (Frameworks, then helper binaries, then the app bundle) rather than relying
-    // on deprecated `--deep`, which can miss nested Mach-O binaries or invalidate signatures.
-    let mut nested = Vec::new();
-    collect_files(&bundle.join("Contents/Frameworks"), &mut nested)?;
-    collect_files(&bundle.join("Contents/Resources/resources"), &mut nested)?;
-    for path in nested {
+    // Sign bottom-up: dylibs first (no entitlements), then helper executables with entitlements,
+    // then the outer app bundle with entitlements.
+    let mut dylibs = Vec::new();
+    collect_files(&bundle.join("Contents/Frameworks"), &mut dylibs)?;
+    for path in dylibs {
         codesign(&path, &identity, None, hardened)?;
+    }
+
+    let mut helpers = Vec::new();
+    collect_files(&bundle.join("Contents/Resources/resources"), &mut helpers)?;
+    for path in helpers {
+        codesign(&path, &identity, Some(entitlements), true)?;
     }
 
     codesign(bundle, &identity, Some(entitlements), true)?;

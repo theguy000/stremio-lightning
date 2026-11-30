@@ -11,23 +11,18 @@ pub fn setup_current_platform() -> Result<()> {
 }
 
 pub fn setup_macos() -> Result<()> {
-    require_program("bash", "install bash, then rerun: cargo xtask setup-macos")?;
-    require_program("curl", "install curl, then rerun: cargo xtask setup-macos")?;
-
-    run_program(
-        bash_program(),
-        &[root().join("scripts/download-macos-shell-deps.sh")],
+    run_unix_setup(
+        "setup-macos",
+        "scripts/download-macos-shell-deps.sh",
+        &["bash", "curl"],
     )
 }
 
 pub fn setup_linux() -> Result<()> {
-    require_program("bash", "install bash, then rerun: cargo xtask setup-linux")?;
-    require_program("curl", "install curl, then rerun: cargo xtask setup-linux")?;
-    require_program("tar", "install tar, then rerun: cargo xtask setup-linux")?;
-
-    run_program(
-        bash_program(),
-        &[root().join("scripts/download-linux-shell-deps.sh")],
+    run_unix_setup(
+        "setup-linux",
+        "scripts/download-linux-shell-deps.sh",
+        &["bash", "curl", "tar"],
     )
 }
 
@@ -36,4 +31,14 @@ pub fn setup_windows() -> Result<()> {
         bash_program(),
         &[root().join("scripts/download-windows-shell-deps.sh")],
     )
+}
+
+fn run_unix_setup(command: &str, script: &str, required_tools: &[&str]) -> Result<()> {
+    for tool in required_tools {
+        require_program(
+            tool,
+            &format!("install {tool}, then rerun: cargo xtask {command}"),
+        )?;
+    }
+    run_program(bash_program(), &[root().join(script)])
 }
