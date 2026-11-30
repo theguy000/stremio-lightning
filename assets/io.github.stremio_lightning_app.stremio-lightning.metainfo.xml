@@ -1,24 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.theguy000.stremio-lightning</id>
+  <id>io.github.stremio_lightning_app.stremio-lightning</id>
   <name>Stremio Lightning</name>
   <summary>Lightweight native Stremio shell</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-only</project_license>
-  <developer id="io.github.theguy000">
+  <developer id="io.github.stremio_lightning_app">
     <name>Stremio Lightning Developers</name>
   </developer>
   <description>
     <p>
-      Stremio Lightning is a fast, lightweight, and modern desktop wrapper for
-      Stremio. It features community plugin management, downloadable themes,
-      Discord Rich Presence, and a native media player powered by libmpv.
+      Stremio Lightning is a native desktop client for Stremio built with Rust,
+      Slint, stremio-core, and libmpv. It includes virtualized catalog browsing,
+      built-in AniSkip intro skipping, custom themes, local profiles, Discord
+      Rich Presence, gamepad navigation, and a bundled headless streaming
+      server.
     </p>
   </description>
-  <launchable type="desktop-id">io.github.theguy000.stremio-lightning.desktop</launchable>
-  <url type="homepage">https://github.com/theguy000/stremio-lightning</url>
-  <url type="bugtracker">https://github.com/theguy000/stremio-lightning/issues</url>
-  <url type="vcs-browser">https://github.com/theguy000/stremio-lightning</url>
+  <launchable type="desktop-id">io.github.stremio_lightning_app.stremio-lightning.desktop</launchable>
+  <url type="homepage">https://github.com/stremio-lightning-app/stremio-lightning</url>
+  <url type="bugtracker">https://github.com/stremio-lightning-app/stremio-lightning/issues</url>
+  <url type="vcs-browser">https://github.com/stremio-lightning-app/stremio-lightning</url>
   <categories>
     <category>AudioVideo</category>
     <category>Video</category>
@@ -27,21 +29,36 @@
   <screenshots>
     <screenshot type="default">
       <caption>Configure player and integration settings</caption>
-      <image>https://raw.githubusercontent.com/theguy000/stremio-lightning/master/assets/screenshots/stremioL1.png</image>
+      <image>https://raw.githubusercontent.com/stremio-lightning-app/stremio-lightning/master/assets/screenshots/stremioL1.png</image>
     </screenshot>
     <screenshot>
       <caption>Manage plugins in Stremio Lightning</caption>
-      <image>https://raw.githubusercontent.com/theguy000/stremio-lightning/master/assets/screenshots/stremioL2.png</image>
+      <image>https://raw.githubusercontent.com/stremio-lightning-app/stremio-lightning/master/assets/screenshots/stremioL2.png</image>
     </screenshot>
     <screenshot>
       <caption>Apply custom themes in Stremio Lightning</caption>
-      <image>https://raw.githubusercontent.com/theguy000/stremio-lightning/master/assets/screenshots/stremioL3.png</image>
+      <image>https://raw.githubusercontent.com/stremio-lightning-app/stremio-lightning/master/assets/screenshots/stremioL3.png</image>
     </screenshot>
   </screenshots>
+  <branding>
+    <color type="primary" scheme_preference="light">#cfc9ff</color>
+    <color type="primary" scheme_preference="dark">#4a359e</color>
+  </branding>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.2.0" date="2026-11-30">
+      <url>https://github.com/stremio-lightning-app/stremio-lightning/releases/tag/v0.2.0</url>
+      <description>
+        <p>First full native Rust and Slint release of Stremio Lightning:</p>
+        <ul>
+          <li>Replaced the webview shell with a native Slint UI and lazy-loaded libmpv player</li>
+          <li>Added Board Spotlight, redesigned Details, full Search, and Manage Profiles with PIN lock</li>
+          <li>Added built-in AniSkip, Discord Rich Presence, system tray, gamepad navigation, and external players</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.5" date="2026-07-25">
-      <url>https://github.com/theguy000/stremio-lightning/releases/tag/v0.1.5</url>
+      <url>https://github.com/stremio-lightning-app/stremio-lightning/releases/tag/v0.1.5</url>
       <description>
         <p>This release includes the following updates:</p>
         <ul>
@@ -52,7 +69,7 @@
       </description>
     </release>
     <release version="0.1.4" date="2026-07-10">
-      <url>https://github.com/theguy000/stremio-lightning/releases/tag/v0.1.4</url>
+      <url>https://github.com/stremio-lightning-app/stremio-lightning/releases/tag/v0.1.4</url>
       <description>
         <p>This release includes the following packaging updates:</p>
         <ul>
@@ -63,7 +80,7 @@
       </description>
     </release>
     <release version="0.1.3" date="2026-05-25">
-      <url>https://github.com/theguy000/stremio-lightning/releases/tag/v0.1.3</url>
+      <url>https://github.com/stremio-lightning-app/stremio-lightning/releases/tag/v0.1.3</url>
       <description>
         <p>This release includes the following updates:</p>
         <ul>
@@ -74,7 +91,7 @@
       </description>
     </release>
     <release version="0.1.2" date="2026-05-22">
-      <url>https://github.com/theguy000/stremio-lightning/releases/tag/v0.1.2</url>
+      <url>https://github.com/stremio-lightning-app/stremio-lightning/releases/tag/v0.1.2</url>
       <description>
         <p>This release features performance improvements and packaging refinements:</p>
         <ul>
@@ -84,7 +101,7 @@
       </description>
     </release>
     <release version="0.1.1" date="2026-05-22">
-      <url>https://github.com/theguy000/stremio-lightning/releases/tag/v0.1.1</url>
+      <url>https://github.com/stremio-lightning-app/stremio-lightning/releases/tag/v0.1.1</url>
       <description>
         <p>This release introduces Flatpak GNOME 50 runtime upgrades and performance enhancements:</p>
         <ul>

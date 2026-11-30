@@ -5,13 +5,13 @@
 
 set -euo pipefail
 
-# Headless macOS Apple Silicon build of stream-server mirrored at theguy000/stream-server.
+# Headless macOS Apple Silicon build of stream-server mirrored at stremio-lightning-app/stream-server.
 # Verifies against STREAM_SERVER_SHA256 when set, or against the release's SHA256SUMS.txt.
 # Set STREAM_SERVER_BIN to use a local build during development.
 STREAM_SERVER_VERSION="${STREAM_SERVER_VERSION:-v0.1.8-lightning.rc3}"
 STREAM_SERVER_SHA256="${STREAM_SERVER_SHA256:-}"
 STREAM_SERVER_ASSET="stream-server-macos-arm64-headless"
-STREAM_SERVER_RELEASE_BASE="https://github.com/theguy000/stream-server/releases/download/$STREAM_SERVER_VERSION"
+STREAM_SERVER_RELEASE_BASE="https://github.com/stremio-lightning-app/stream-server/releases/download/$STREAM_SERVER_VERSION"
 STREAM_SERVER_URL="$STREAM_SERVER_RELEASE_BASE/$STREAM_SERVER_ASSET"
 STREAM_SERVER_SUMS_URL="$STREAM_SERVER_RELEASE_BASE/SHA256SUMS.txt"
 

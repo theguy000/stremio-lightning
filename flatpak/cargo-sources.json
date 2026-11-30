@@ -12,78 +12,6 @@
     "dest": "flatpak-cargo/git/stremio-core-6537713"
   },
   {
-    "type": "shell",
-    "commands": [
-      "cp -r --reflink=auto \"flatpak-cargo/git/local-search-74fefe1/.\" \"cargo/vendor/localsearch\""
-    ]
-  },
-  {
-    "type": "inline",
-    "contents": "[package]\nname = \"localsearch\"\nversion = \"0.1.0\"\nauthors = [\"Martin Kav\u00edk <martin@kavik.cz>\"]\nedition = \"2021\"\nrust-version = \"1.61\"\n\n[dependencies]\nfxhash = \"0.2\"\nutf8-ranges = \"1.0\"\nnum-traits = \"0.2\"\n\n[dependencies.fst]\nversion = \"0.4\"\n",
-    "dest": "cargo/vendor/localsearch",
-    "dest-filename": "Cargo.toml"
-  },
-  {
-    "type": "inline",
-    "contents": "{\"package\": null, \"files\": {}}",
-    "dest": "cargo/vendor/localsearch",
-    "dest-filename": ".cargo-checksum.json"
-  },
-  {
-    "type": "shell",
-    "commands": [
-      "cp -r --reflink=auto \"flatpak-cargo/git/stremio-core-6537713/.\" \"cargo/vendor/stremio-core\""
-    ]
-  },
-  {
-    "type": "inline",
-    "contents": "[package]\nname = \"stremio-core\"\nversion = \"0.1.0\"\nauthors = [\"Smart Code OOD\"]\nedition = \"2021\"\nrust-version = \"1.77\"\n\n[profile.release]\nlto = true\nopt-level = \"s\"\n\n[workspace]\nresolver = \"2\"\nmembers = [\"stremio-core-web\", \"stremio-derive\", \"stremio-watched-bitfield\"]\n\n[features]\ndefault = []\nenv-future-send = []\nderive = []\nanalytics = []\ndeflate = [\"stremio-official-addons/deflate\"]\n\n[dependencies]\nstremio-official-addons = \"=2.1.2\"\nserde_json = \"1.0.*\"\nserde_path_to_error = \"0.1\"\nserde_url_params = \"0.2\"\nserde_bencode = \"0.2.*\"\nstremio-serde-hex = \"0.1\"\nflate2 = \"1\"\nfutures = \"0.3\"\nhttp = \"1.2\"\npercent-encoding = \"2.1\"\nbase64 = \"0.22\"\nsha1 = \"0.10\"\nsha2 = \"0.10\"\neither = \"1.6\"\nenclose = \"1.1\"\nderivative = \"2.2\"\nboolinator = \"2.4\"\nlazysort = \"0.2\"\nonce_cell = \"1\"\nitertools = \"0.14\"\nmagnet-url = \"3.0\"\ndata-encoding = \"2.9\"\nhex = \"0.4\"\nanyhow = \"1.0\"\nthiserror = \"2\"\nregex = \"1.8\"\ntracing = \"0.1\"\nlz-str = \"0.2\"\n\n[dependencies.stremio-derive]\npath = \"stremio-derive\"\n\n[dependencies.stremio-watched-bitfield]\npath = \"stremio-watched-bitfield\"\n\n[dependencies.serde]\nversion = \"1\"\nfeatures = [\"derive\"]\n\n[dependencies.serde_with]\nversion = \"3.5\"\nfeatures = [\"macros\", \"chrono_0_4\"]\n\n[dependencies.url]\nversion = \"2.4\"\nfeatures = [\"serde\"]\n\n[dependencies.chrono]\nversion = \"0.4\"\nfeatures = [\"serde\"]\n\n[dependencies.semver]\nversion = \"1\"\nfeatures = [\"serde\"]\n\n[dependencies.derive_more]\nversion = \"2\"\nfeatures = [\"from\", \"into\", \"into_iterator\", \"try_into\", \"deref\"]\n\n[dependencies.strum]\nversion = \"0.27\"\nfeatures = [\"derive\"]\n\n[dependencies.localsearch]\nversion = \"0.1.0\"\ngit = \"https://github.com/Stremio/local-search\"\nbranch = \"main\"\n\n[dependencies.num]\nversion = \"0.4.0\"\ndefault-features = false\n\n[dev-dependencies]\ntokio-current-thread = \"=0.2.0-alpha.1\"\nserde_test = \"1.0\"\nassert_matches = \"1.5\"\npretty_assertions = \"1\"\n\n[dev-dependencies.tokio]\nversion = \"1.12\"\nfeatures = [\"rt\", \"macros\"]\n",
-    "dest": "cargo/vendor/stremio-core",
-    "dest-filename": "Cargo.toml"
-  },
-  {
-    "type": "inline",
-    "contents": "{\"package\": null, \"files\": {}}",
-    "dest": "cargo/vendor/stremio-core",
-    "dest-filename": ".cargo-checksum.json"
-  },
-  {
-    "type": "shell",
-    "commands": [
-      "cp -r --reflink=auto \"flatpak-cargo/git/stremio-core-6537713/stremio-derive\" \"cargo/vendor/stremio-derive\""
-    ]
-  },
-  {
-    "type": "inline",
-    "contents": "[package]\nname = \"stremio-derive\"\nversion = \"0.1.0\"\nedition = \"2021\"\npublish = false\n\n[lib]\nproc-macro = true\n\n[dependencies]\nsyn = \"2\"\nquote = \"1\"\nproc-macro2 = \"1\"\nproc-macro-crate = \"1\"\nproc_macro_roids = \"0.8\"\ncase = \"1\"\n",
-    "dest": "cargo/vendor/stremio-derive",
-    "dest-filename": "Cargo.toml"
-  },
-  {
-    "type": "inline",
-    "contents": "{\"package\": null, \"files\": {}}",
-    "dest": "cargo/vendor/stremio-derive",
-    "dest-filename": ".cargo-checksum.json"
-  },
-  {
-    "type": "shell",
-    "commands": [
-      "cp -r --reflink=auto \"flatpak-cargo/git/stremio-core-6537713/stremio-watched-bitfield\" \"cargo/vendor/stremio-watched-bitfield\""
-    ]
-  },
-  {
-    "type": "inline",
-    "contents": "[package]\nname = \"stremio-watched-bitfield\"\nversion = \"0.1.0\"\nedition = \"2021\"\npublish = false\nrust-version = \"1.60\"\n\n[lib]\ndoctest = false\n\n[features]\ndefault = [\"serde\"]\nserde = [\"dep:serde\"]\n\n[dependencies]\nbase64 = \"0.13.0\"\nflate2 = \"1\"\n\n[dependencies.serde]\nversion = \"1\"\ndefault-features = false\noptional = true\n\n[dev-dependencies]\nserde_json = \"1\"\n\n[dev-dependencies.serde]\nversion = \"1\"\ndefault-features = false\n",
-    "dest": "cargo/vendor/stremio-watched-bitfield",
-    "dest-filename": "Cargo.toml"
-  },
-  {
-    "type": "inline",
-    "contents": "{\"package\": null, \"files\": {}}",
-    "dest": "cargo/vendor/stremio-watched-bitfield",
-    "dest-filename": ".cargo-checksum.json"
-  },
-  {
     "type": "archive",
     "archive-type": "tar-gzip",
     "url": "https://static.crates.io/crates/ab_glyph/ab_glyph-0.2.32.crate",
@@ -9207,6 +9135,78 @@
     "type": "inline",
     "contents": "{\"package\": \"bad0294361a320b694a328460dc73add56c306150f5cb6bfafc44446120008a3\", \"files\": {}}",
     "dest": "cargo/vendor/zvariant_utils-4.2.0",
+    "dest-filename": ".cargo-checksum.json"
+  },
+  {
+    "type": "shell",
+    "commands": [
+      "cp -r --reflink=auto \"flatpak-cargo/git/local-search-74fefe1/.\" \"cargo/vendor/localsearch\""
+    ]
+  },
+  {
+    "type": "inline",
+    "contents": "[package]\nname = \"localsearch\"\nversion = \"0.1.0\"\nauthors = [\"Martin Kav\u00edk <martin@kavik.cz>\"]\nedition = \"2021\"\nrust-version = \"1.61\"\n\n[dependencies]\nfxhash = \"0.2\"\nutf8-ranges = \"1.0\"\nnum-traits = \"0.2\"\n\n[dependencies.fst]\nversion = \"0.4\"\n",
+    "dest": "cargo/vendor/localsearch",
+    "dest-filename": "Cargo.toml"
+  },
+  {
+    "type": "inline",
+    "contents": "{\"package\": null, \"files\": {}}",
+    "dest": "cargo/vendor/localsearch",
+    "dest-filename": ".cargo-checksum.json"
+  },
+  {
+    "type": "shell",
+    "commands": [
+      "cp -r --reflink=auto \"flatpak-cargo/git/stremio-core-6537713/.\" \"cargo/vendor/stremio-core\""
+    ]
+  },
+  {
+    "type": "inline",
+    "contents": "[package]\nname = \"stremio-core\"\nversion = \"0.1.0\"\nauthors = [\"Smart Code OOD\"]\nedition = \"2021\"\nrust-version = \"1.77\"\n\n[profile.release]\nlto = true\nopt-level = \"s\"\n\n[workspace]\nresolver = \"2\"\nmembers = [\"stremio-core-web\", \"stremio-derive\", \"stremio-watched-bitfield\"]\n\n[features]\ndefault = []\nenv-future-send = []\nderive = []\nanalytics = []\ndeflate = [\"stremio-official-addons/deflate\"]\n\n[dependencies]\nstremio-official-addons = \"=2.1.2\"\nserde_json = \"1.0.*\"\nserde_path_to_error = \"0.1\"\nserde_url_params = \"0.2\"\nserde_bencode = \"0.2.*\"\nstremio-serde-hex = \"0.1\"\nflate2 = \"1\"\nfutures = \"0.3\"\nhttp = \"1.2\"\npercent-encoding = \"2.1\"\nbase64 = \"0.22\"\nsha1 = \"0.10\"\nsha2 = \"0.10\"\neither = \"1.6\"\nenclose = \"1.1\"\nderivative = \"2.2\"\nboolinator = \"2.4\"\nlazysort = \"0.2\"\nonce_cell = \"1\"\nitertools = \"0.14\"\nmagnet-url = \"3.0\"\ndata-encoding = \"2.9\"\nhex = \"0.4\"\nanyhow = \"1.0\"\nthiserror = \"2\"\nregex = \"1.8\"\ntracing = \"0.1\"\nlz-str = \"0.2\"\n\n[dependencies.stremio-derive]\npath = \"stremio-derive\"\n\n[dependencies.stremio-watched-bitfield]\npath = \"stremio-watched-bitfield\"\n\n[dependencies.serde]\nversion = \"1\"\nfeatures = [\"derive\"]\n\n[dependencies.serde_with]\nversion = \"3.5\"\nfeatures = [\"macros\", \"chrono_0_4\"]\n\n[dependencies.url]\nversion = \"2.4\"\nfeatures = [\"serde\"]\n\n[dependencies.chrono]\nversion = \"0.4\"\nfeatures = [\"serde\"]\n\n[dependencies.semver]\nversion = \"1\"\nfeatures = [\"serde\"]\n\n[dependencies.derive_more]\nversion = \"2\"\nfeatures = [\"from\", \"into\", \"into_iterator\", \"try_into\", \"deref\"]\n\n[dependencies.strum]\nversion = \"0.27\"\nfeatures = [\"derive\"]\n\n[dependencies.localsearch]\nversion = \"0.1.0\"\ngit = \"https://github.com/Stremio/local-search\"\nbranch = \"main\"\n\n[dependencies.num]\nversion = \"0.4.0\"\ndefault-features = false\n\n[dev-dependencies]\ntokio-current-thread = \"=0.2.0-alpha.1\"\nserde_test = \"1.0\"\nassert_matches = \"1.5\"\npretty_assertions = \"1\"\n\n[dev-dependencies.tokio]\nversion = \"1.12\"\nfeatures = [\"rt\", \"macros\"]\n",
+    "dest": "cargo/vendor/stremio-core",
+    "dest-filename": "Cargo.toml"
+  },
+  {
+    "type": "inline",
+    "contents": "{\"package\": null, \"files\": {}}",
+    "dest": "cargo/vendor/stremio-core",
+    "dest-filename": ".cargo-checksum.json"
+  },
+  {
+    "type": "shell",
+    "commands": [
+      "cp -r --reflink=auto \"flatpak-cargo/git/stremio-core-6537713/stremio-derive\" \"cargo/vendor/stremio-derive\""
+    ]
+  },
+  {
+    "type": "inline",
+    "contents": "[package]\nname = \"stremio-derive\"\nversion = \"0.1.0\"\nedition = \"2021\"\npublish = false\n\n[lib]\nproc-macro = true\n\n[dependencies]\nsyn = \"2\"\nquote = \"1\"\nproc-macro2 = \"1\"\nproc-macro-crate = \"1\"\nproc_macro_roids = \"0.8\"\ncase = \"1\"\n",
+    "dest": "cargo/vendor/stremio-derive",
+    "dest-filename": "Cargo.toml"
+  },
+  {
+    "type": "inline",
+    "contents": "{\"package\": null, \"files\": {}}",
+    "dest": "cargo/vendor/stremio-derive",
+    "dest-filename": ".cargo-checksum.json"
+  },
+  {
+    "type": "shell",
+    "commands": [
+      "cp -r --reflink=auto \"flatpak-cargo/git/stremio-core-6537713/stremio-watched-bitfield\" \"cargo/vendor/stremio-watched-bitfield\""
+    ]
+  },
+  {
+    "type": "inline",
+    "contents": "[package]\nname = \"stremio-watched-bitfield\"\nversion = \"0.1.0\"\nedition = \"2021\"\npublish = false\nrust-version = \"1.60\"\n\n[lib]\ndoctest = false\n\n[features]\ndefault = [\"serde\"]\nserde = [\"dep:serde\"]\n\n[dependencies]\nbase64 = \"0.13.0\"\nflate2 = \"1\"\n\n[dependencies.serde]\nversion = \"1\"\ndefault-features = false\noptional = true\n\n[dev-dependencies]\nserde_json = \"1\"\n\n[dev-dependencies.serde]\nversion = \"1\"\ndefault-features = false\n",
+    "dest": "cargo/vendor/stremio-watched-bitfield",
+    "dest-filename": "Cargo.toml"
+  },
+  {
+    "type": "inline",
+    "contents": "{\"package\": null, \"files\": {}}",
+    "dest": "cargo/vendor/stremio-watched-bitfield",
     "dest-filename": ".cargo-checksum.json"
   },
   {

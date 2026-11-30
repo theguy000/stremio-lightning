@@ -20,7 +20,7 @@ else
     NC=''
 fi
 
-readonly BUNDLE_URL="https://github.com/theguy000/stremio-lightning/releases/latest/download/Stremio_Lightning_Linux-x86_64.flatpak"
+readonly BUNDLE_URL="https://github.com/stremio-lightning-app/stremio-lightning/releases/latest/download/Stremio_Lightning_Linux-x86_64.flatpak"
 
 # Setup temporary file and logs
 tmp="$(mktemp --suffix=.flatpak)"
@@ -201,4 +201,4 @@ update-desktop-database ~/.local/share/flatpak/exports/share/applications/ 2>/de
 
 echo -e "\n${GREEN}${BOLD}Stremio Lightning has been successfully installed!${NC}"
 echo -e "You can launch it from your application menu or by running:"
-echo -e "  ${CYAN}flatpak run io.github.theguy000.stremio-lightning${NC}\n"
+echo -e "  ${CYAN}flatpak run io.github.stremio_lightning_app.stremio-lightning${NC}\n"

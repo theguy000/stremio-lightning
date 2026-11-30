@@ -64,8 +64,26 @@ Install and run the resulting local bundle:
 
 ```bash
 flatpak install --user --bundle dist/Stremio_Lightning_Linux-x86_64.flatpak
-flatpak run io.github.theguy000.stremio-lightning
+flatpak run io.github.stremio_lightning_app.stremio-lightning
 ```
+
+#### Submitting to Flathub
+
+Flathub requires a separate pull request against `flathub/flathub` (`new-pr` branch) after tagging a release:
+
+1. Copy `flatpak/io.github.stremio_lightning_app.stremio-lightning.json`, `flatpak/cargo-sources.json`, and `flatpak/flathub.json` into the Flathub PR branch.
+2. In `io.github.stremio_lightning_app.stremio-lightning.json`, replace the local directory source (`{"type": "dir", "path": "../"}`) with a pinned git source for the release tag:
+
+```json
+{
+    "type": "git",
+    "url": "https://github.com/stremio-lightning-app/stremio-lightning.git",
+    "tag": "v0.2.0",
+    "commit": "<release-tag-commit-sha>"
+}
+```
+
+3. Verify the Flathub manifest and built repo with `flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest io.github.stremio_lightning_app.stremio-lightning.json` and `repo target/flatpak-builder-repo`.
 
 ## macOS
 
