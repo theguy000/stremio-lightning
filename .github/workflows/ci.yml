@@ -22,7 +22,7 @@ env:
 jobs:
   linux:
     name: Linux (fmt, clippy, test)
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 15
     container:
       # Same base image as the release workflow.
@@ -50,7 +50,7 @@ jobs:
             mold \
             pkg-config
 
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -76,7 +76,7 @@ jobs:
 
   windows:
     name: Windows (clippy, test)
-    runs-on: windows-latest
+    runs-on: blacksmith-4vcpu-windows-2025
     timeout-minutes: 15
 
     steps:
@@ -120,7 +120,7 @@ jobs:
 
   macos:
     name: macOS (clippy, test)
-    runs-on: macos-latest
+    runs-on: blacksmith-6vcpu-macos-15
     timeout-minutes: 15
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
