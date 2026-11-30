@@ -167,6 +167,7 @@ jobs:
             ca-certificates \
             clang \
             curl \
+            dbus \
             debugedit \
             desktop-file-utils \
             elfutils \
@@ -249,7 +250,7 @@ jobs:
           grep -Fq "<name>Stremio Lightning</name>" "$INSPECT_ROOT/flatpak-appstream.xml"
           grep -Fq "<summary>Lightweight native Stremio shell</summary>" "$INSPECT_ROOT/flatpak-appstream.xml"
           printf '{"%s": ["appstream-external-screenshot-url", "appstream-screenshots-not-mirrored-in-ostree"]}\n' "$APP_ID" > "$INSPECT_ROOT/lint-exceptions.json"
-          flatpak run --filesystem="$PWD":ro --filesystem="$INSPECT_ROOT":ro --command=flatpak-builder-lint org.flatpak.Builder --exceptions --user-exceptions "$INSPECT_ROOT/lint-exceptions.json" repo "$PWD/target/flatpak-builder-repo"
+          dbus-run-session -- flatpak run --filesystem="$PWD":ro --filesystem="$INSPECT_ROOT":ro --command=flatpak-builder-lint org.flatpak.Builder --exceptions --user-exceptions "$INSPECT_ROOT/lint-exceptions.json" repo "$PWD/target/flatpak-builder-repo"
 
       - name: Upload Linux Flatpak artifact
         uses: actions/upload-artifact@v4
