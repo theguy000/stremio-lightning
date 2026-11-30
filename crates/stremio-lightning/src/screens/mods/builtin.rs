@@ -18,6 +18,7 @@ pub struct Builtin {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Switch {
     SkipIntros,
+    PauseOnLostFocus,
 }
 
 impl Switch {
@@ -25,12 +26,14 @@ impl Switch {
     pub fn reads(self, extras: &LocalExtras) -> bool {
         match self {
             Self::SkipIntros => extras.skip_intros,
+            Self::PauseOnLostFocus => extras.pause_on_lost_focus,
         }
     }
 
     pub fn writes(self, extras: &mut LocalExtras, enabled: bool) {
         match self {
             Self::SkipIntros => extras.skip_intros = enabled,
+            Self::PauseOnLostFocus => extras.pause_on_lost_focus = enabled,
         }
     }
 }
@@ -145,6 +148,14 @@ pub const ALL: &[Builtin] = &[Builtin {
             validation: Validation::None,
         },
     ],
+},
+Builtin {
+    id: "builtin:pause-on-lost-focus",
+    name: "Pause on losing focus",
+    version: env!("CARGO_PKG_VERSION"),
+    description: "Pause video playback when the app window loses focus.",
+    switch: Switch::PauseOnLostFocus,
+    fields: &[],
 }];
 
 #[must_use]

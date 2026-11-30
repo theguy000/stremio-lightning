@@ -138,6 +138,8 @@ pub(crate) fn attach(window: &MainWindow, app: Arc<App>, tokio: tokio::runtime::
 
     {
         let app_focus = app.clone();
+        let video_focus = video.clone();
+        let win_focus = window.as_weak();
         let app_min = app.clone();
         let video_min = video.clone();
         let win_min = window.as_weak();
@@ -145,7 +147,18 @@ pub(crate) fn attach(window: &MainWindow, app: Arc<App>, tokio: tokio::runtime::
             window,
             app.clone(),
             focused,
-            move || app_focus.sync_account(),
+            move |focused, was_focused| match focus_action(
+                focused,
+                was_focused,
+                win_focus.upgrade().is_some_and(|w| w.get_playing()),
+                app_focus.local_extras().pause_on_lost_focus,
+            ) {
+                FocusAction::SyncAccount => app_focus.sync_account(),
+                FocusAction::PausePlayback => {
+                    let _ = video_focus.set_paused(true);
+                }
+                FocusAction::None => {}
+            },
             move || {
                 if win_min.upgrade().is_some_and(|w| w.get_playing())
                     && app_min.settings().view().pause_on_minimize
@@ -178,4 +191,57 @@ pub(crate) fn attach(window: &MainWindow, app: Arc<App>, tokio: tokio::runtime::
     tray::install(window, app.clone(), video.clone());
     wiring.report_server_state(server.start());
     wiring.init_mods();
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FocusAction {
+    None,
+    SyncAccount,
+    PausePlayback,
+}
+
+fn focus_action(
+    focused: bool,
+    was_focused: bool,
+    playing: bool,
+    pause_on_lost_focus: bool,
+) -> FocusAction {
+    match (was_focused, focused) {
+        (false, true) => FocusAction::SyncAccount,
+        (true, false) if playing && pause_on_lost_focus => FocusAction::PausePlayback,
+        _ => FocusAction::None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn focus_action_covers_all_focus_transition_and_playback_combinations() {
+        let cases = [
+            (false, false, false, false, FocusAction::None),
+            (false, false, false, true, FocusAction::None),
+            (false, false, true, false, FocusAction::None),
+            (false, false, true, true, FocusAction::None),
+            (false, true, false, false, FocusAction::None),
+            (false, true, false, true, FocusAction::None),
+            (false, true, true, false, FocusAction::None),
+            (false, true, true, true, FocusAction::PausePlayback),
+            (true, false, false, false, FocusAction::SyncAccount),
+            (true, false, false, true, FocusAction::SyncAccount),
+            (true, false, true, false, FocusAction::SyncAccount),
+            (true, false, true, true, FocusAction::SyncAccount),
+            (true, true, false, false, FocusAction::None),
+            (true, true, false, true, FocusAction::None),
+            (true, true, true, false, FocusAction::None),
+            (true, true, true, true, FocusAction::None),
+        ];
+        for (focused, was_focused, playing, enabled, expected) in cases {
+            assert_eq!(
+                focus_action(focused, was_focused, playing, enabled),
+                expected
+            );
+        }
+    }
 }
