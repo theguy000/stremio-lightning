@@ -17,6 +17,7 @@ pub mod links;
 pub mod local_settings;
 pub mod logs;
 pub(crate) mod oauth;
+pub mod pip_settings;
 pub mod player;
 pub mod profile_avatars;
 pub mod profile_store;
