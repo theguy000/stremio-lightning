@@ -62,9 +62,12 @@ impl Wiring {
             self.app.player().set_playback_error(status.error.clone());
             ui.set_error(status.error.clone().into());
             self.player_exit_pip();
-            self.app
-                .logs()
-                .record(logs::Source::App, "Player", logs::Level::Error, &status.error);
+            self.app.logs().record(
+                logs::Source::App,
+                "Player",
+                logs::Level::Error,
+                &status.error,
+            );
         }
 
         let (time, duration, sent, was_paused) = {

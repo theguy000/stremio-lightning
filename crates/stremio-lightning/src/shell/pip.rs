@@ -191,10 +191,7 @@ impl PipController {
             let inner = w.inner_size();
             if inner.width > 0 && inner.height > 0 {
                 let logical = inner.to_logical::<f64>(scale);
-                measured_size = Some((
-                    logical.width.round() as u32,
-                    logical.height.round() as u32,
-                ));
+                measured_size = Some((logical.width.round() as u32, logical.height.round() as u32));
             }
             if !pip_linux::is_wayland_window(w) {
                 if let Ok(pos) = w.outer_position() {

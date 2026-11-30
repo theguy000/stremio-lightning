@@ -30,7 +30,11 @@ pub(crate) fn should_quit_on_close(quit_on_close: bool, tray_available: bool) ->
 }
 
 pub(crate) fn always_on_top() -> bool {
-    ACTIVE_TRAY.with(|slot| slot.borrow().as_ref().is_some_and(|st| st.borrow().always_on_top))
+    ACTIVE_TRAY.with(|slot| {
+        slot.borrow()
+            .as_ref()
+            .is_some_and(|st| st.borrow().always_on_top)
+    })
 }
 
 pub(crate) fn clear_for_restart() {
