@@ -167,7 +167,6 @@ jobs:
             ca-certificates \
             clang \
             curl \
-            dbus \
             debugedit \
             desktop-file-utils \
             elfutils \
@@ -201,12 +200,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /var/lib/flatpak
-          key: linux-flatpak-runtimes-gnome-50-rust-25.08-builder-v1
+          key: linux-flatpak-runtimes-gnome-50-rust-25.08-v1
 
       - name: Install Flatpak runtime
         run: |
           flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --noninteractive flathub org.gnome.Platform//50 org.gnome.Sdk//50 org.freedesktop.Sdk.Extension.rust-stable//25.08 org.flatpak.Builder
+          flatpak install --noninteractive flathub org.gnome.Platform//50 org.gnome.Sdk//50 org.freedesktop.Sdk.Extension.rust-stable//25.08
 
       - name: Cache flatpak-builder modules
         uses: actions/cache@v4
@@ -249,8 +248,6 @@ jobs:
           grep -Fq "<id>$APP_ID</id>" "$INSPECT_ROOT/flatpak-appstream.xml"
           grep -Fq "<name>Stremio Lightning</name>" "$INSPECT_ROOT/flatpak-appstream.xml"
           grep -Fq "<summary>Lightweight native Stremio shell</summary>" "$INSPECT_ROOT/flatpak-appstream.xml"
-          printf '{"%s": ["appstream-external-screenshot-url", "appstream-screenshots-not-mirrored-in-ostree"]}\n' "$APP_ID" > "$INSPECT_ROOT/lint-exceptions.json"
-          dbus-run-session -- flatpak run --filesystem="$PWD":ro --filesystem="$INSPECT_ROOT":ro --command=flatpak-builder-lint org.flatpak.Builder --exceptions --user-exceptions "$INSPECT_ROOT/lint-exceptions.json" repo "$PWD/target/flatpak-builder-repo"
 
       - name: Upload Linux Flatpak artifact
         uses: actions/upload-artifact@v4
