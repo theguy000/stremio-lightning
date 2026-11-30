@@ -11,9 +11,8 @@ use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::window::{Window, WindowLevel};
 
 use crate::app::App;
-use crate::plumbing::pip_settings::{
-    MonitorRect, PIP_CORNER_MARGIN, PIP_MIN_HEIGHT, PIP_MIN_WIDTH,
-};
+use crate::plumbing::pip_settings::{PIP_MIN_HEIGHT, PIP_MIN_WIDTH};
+use crate::shell::pip_drag::{apply_pip_bounds, PipDrag};
 use crate::shell::{pip_linux, tray};
 use crate::{MainWindow, PlayerUi};
 
@@ -44,6 +43,7 @@ struct PipInner {
 #[derive(Clone, Default)]
 pub(crate) struct PipController {
     inner: Arc<Mutex<PipInner>>,
+    drag: Arc<PipDrag>,
 }
 
 impl PipController {
@@ -119,24 +119,7 @@ impl PipController {
             w.set_window_level(WindowLevel::AlwaysOnTop);
             let _ = w.request_inner_size(LogicalSize::new(pip_w, pip_h));
 
-            if !is_wayland {
-                if let Some(monitor) = w.current_monitor().or_else(|| w.primary_monitor()) {
-                    let scale = w.scale_factor().max(0.5);
-                    let m_pos = monitor.position();
-                    let m_size = monitor.size();
-                    let rect = MonitorRect {
-                        x: m_pos.x,
-                        y: m_pos.y,
-                        width: m_size.width as i32,
-                        height: m_size.height as i32,
-                    };
-                    let phys_w = (f64::from(pip_w) * scale).round() as i32;
-                    let phys_h = (f64::from(pip_h) * scale).round() as i32;
-                    let margin = (f64::from(PIP_CORNER_MARGIN) * scale).round() as i32;
-                    let (px, py) = pip_snapshot.resolved_position((phys_w, phys_h), rect, margin);
-                    w.set_outer_position(PhysicalPosition::new(px, py));
-                }
-            }
+            apply_pip_bounds(w, pip_w, pip_h, &pip_snapshot, is_wayland);
         });
 
         {
@@ -150,10 +133,18 @@ impl PipController {
             });
         }
 
-        // Clear the transition guard on the next event-loop turn so initial enter resize/move
-        // events do not overwrite the user's saved PiP geometry.
+        // Re-apply size & corner position after `no-frame` strips the OS titlebar, then clear the
+        // transition guard so initial enter resize/move events do not overwrite saved geometry.
         let inner_done = self.inner.clone();
+        let weak = window.as_weak();
         let _ = slint::invoke_from_event_loop(move || {
+            if let Some(win) = weak.upgrade() {
+                if inner_done.lock().unwrap().active {
+                    let _ = win.window().with_winit_window(|w: &Window| {
+                        apply_pip_bounds(w, pip_w, pip_h, &pip_snapshot, is_wayland);
+                    });
+                }
+            }
             inner_done.lock().unwrap().transitioning = false;
         });
 
@@ -170,6 +161,7 @@ impl PipController {
 
     /// Exits PiP if active, persists PiP geometry, and restores the prior window state.
     pub(crate) fn exit(&self, window: &MainWindow, app: &App) {
+        self.drag.end();
         let (restore, last_size, last_pos) = {
             let mut st = self.inner.lock().unwrap();
             if !st.active {
@@ -273,13 +265,20 @@ impl PipController {
         st.last_pip_pos = Some((pos.x, pos.y));
     }
 
-    /// Starts a native OS window drag when PiP is active.
+    /// Starts dragging the PiP window (non-blocking on Windows, native drag elsewhere).
     pub(crate) fn start_drag(&self, window: &MainWindow) {
-        if !self.is_active() {
-            return;
+        if self.is_active() {
+            self.drag.start(window.window());
         }
-        let _ = window.window().with_winit_window(|w: &Window| {
-            let _ = w.drag_window();
-        });
+    }
+
+    pub(crate) fn update_drag(&self, slint_window: &slint::Window) {
+        if self.is_active() {
+            self.drag.update(slint_window);
+        }
+    }
+
+    pub(crate) fn end_drag(&self) {
+        self.drag.end();
     }
 }

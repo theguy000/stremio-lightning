@@ -30,6 +30,7 @@ export {
 
 export component MainWindow inherits Window {
     title: PlayerUi.pip ? "Stremio Lightning [PiP]" : "Stremio Lightning";
+    no-frame: PlayerUi.pip;
     default-font-family: Theme.font-family;
     default-font-weight: 480;
     min-width: PlayerUi.pip ? 320px : 1000px;

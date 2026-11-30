@@ -141,6 +141,7 @@ pub(crate) fn install(
                     focused_flag.store(*focused, Ordering::Relaxed);
                     if !*focused {
                         modifiers.set(ModifiersState::empty());
+                        pip.end_drag();
                     } else if !was_focused.get() {
                         on_focus_gain();
                     }
@@ -190,7 +191,15 @@ pub(crate) fn install(
                     pip.on_window_moved(*position);
                     EventResult::Propagate
                 }
+                WindowEvent::MouseInput {
+                    state: ElementState::Released,
+                    ..
+                } => {
+                    pip.end_drag();
+                    EventResult::Propagate
+                }
                 WindowEvent::CursorMoved { position, .. } => {
+                    pip.update_drag(slint_window);
                     let scale = f64::from(slint_window.scale_factor());
                     cursor.set(LogicalPosition::new(
                         (position.x / scale) as f32,
