@@ -1,7 +1,7 @@
 pub mod bump_version;
 pub mod common;
 pub mod linux;
-pub mod package_macos;
+pub mod macos;
 pub mod package_windows;
 pub mod setup;
 pub mod validation;
@@ -45,6 +45,7 @@ fn run() -> Result<()> {
         "help" | "--help" | "-h" => print_help(),
         "setup" => setup::setup_current_platform()?,
         "setup-linux" | "setup:linux" | "setup-linux-shell" => setup::setup_linux()?,
+        "setup-macos" | "setup:macos" | "setup-macos-shell" => setup::setup_macos()?,
         "setup-windows" | "setup:windows" | "setup-windows-shell" => setup::setup_windows()?,
         "bump-version" => {
             let version = args
@@ -60,7 +61,7 @@ fn run() -> Result<()> {
         "package-linux-deb" => linux::package_linux_deb()?,
         "package-linux-flatpak" => linux::package_linux_flatpak()?,
         "package-linux-flatpak-builder" => linux::package_linux_flatpak_builder()?,
-        "package-macos" => package_macos::package_macos()?,
+        "package-macos" => macos::package_macos()?,
         "package-windows-portable" => package_windows::package_windows()?,
         "package-windows-installer" => package_windows::package_windows_installer()?,
         other => {
@@ -80,6 +81,7 @@ fn print_help() {
 Usage:\n\
   cargo xtask setup                       Download native dependencies for this OS\n\
   cargo xtask setup-linux                 Download Linux dependencies\n\
+  cargo xtask setup-macos                 Download macOS dependencies\n\
   cargo xtask setup-windows               Download Windows dependencies\n\
   cargo xtask bump-version <version>      Bump version across workspace and packaging metadata\n\
   cargo xtask validate                    Run formatting, clippy, and Rust tests\n\
@@ -87,7 +89,7 @@ Usage:\n\
   cargo xtask package-linux-deb           Build dist/{LINUX_DEB}\n\
   cargo xtask package-linux-flatpak       Build dist/{LINUX_FLATPAK} (Fast-Host bundling)\n\
   cargo xtask package-linux-flatpak-builder Build dist/{LINUX_FLATPAK} (Hermetic flatpak-builder)\n\
-  cargo xtask package-macos               Build dist/{MACOS_APP_BUNDLE}\n\
+  cargo xtask package-macos               Build dist/{MACOS_APP_BUNDLE} and DMG\n\
   cargo xtask package-windows-portable    Build dist/{WINDOWS_ZIP}\n\
   cargo xtask package-windows-installer   Build dist/{WINDOWS_INSTALLER}\n"
     );

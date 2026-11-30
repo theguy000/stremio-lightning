@@ -150,17 +150,32 @@ impl<P: ProcessSpawner> Drop for Supervised<P> {
     }
 }
 
-/// The folder holding `resources/`: the executable's folder unless `STREMIO_LIGHTNING_BUNDLE_DIR`
-/// says otherwise.
+/// The folder holding `resources/`: `STREMIO_LIGHTNING_BUNDLE_DIR` when set, `Contents/Resources`
+/// when running inside a macOS `.app` bundle, otherwise the executable's own folder.
 pub(crate) fn bundle_dir() -> PathBuf {
-    std::env::var_os("STREMIO_LIGHTNING_BUNDLE_DIR")
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::current_exe()
-                .ok()
-                .and_then(|exe| exe.parent().map(Path::to_path_buf))
-        })
-        .unwrap_or_default()
+    let env_override = std::env::var_os("STREMIO_LIGHTNING_BUNDLE_DIR").map(PathBuf::from);
+    let exe = std::env::current_exe().ok();
+    resolve_bundle_dir(env_override, exe.as_deref())
+}
+
+fn resolve_bundle_dir(env_override: Option<PathBuf>, exe: Option<&Path>) -> PathBuf {
+    if let Some(dir) = env_override {
+        return dir;
+    }
+    let Some(exe_dir) = exe.and_then(Path::parent) else {
+        return PathBuf::new();
+    };
+    if exe_dir.file_name() == Some(std::ffi::OsStr::new("MacOS")) {
+        if let Some(contents) = exe_dir.parent() {
+            if contents.file_name() == Some(std::ffi::OsStr::new("Contents")) {
+                let resources = contents.join("Resources");
+                if resources.is_dir() {
+                    return resources;
+                }
+            }
+        }
+    }
+    exe_dir.to_path_buf()
 }
 
 /// The stream server and its ffmpeg live in `<bundle>/resources`.
@@ -218,74 +233,5 @@ pub(crate) async fn wait_until_answering(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[derive(Default, Clone)]
-    struct FakeSpawner {
-        spawned: Arc<Mutex<Vec<CommandSpec>>>,
-        stopped: Arc<Mutex<Vec<usize>>>,
-        exited: Arc<Mutex<bool>>,
-    }
-
-    struct FakeChild {
-        id: usize,
-        stopped: Arc<Mutex<Vec<usize>>>,
-        exited: bool,
-    }
-
-    impl ProcessChild for FakeChild {
-        fn stop(&mut self) -> Result<(), String> {
-            self.stopped.lock().unwrap().push(self.id);
-            self.exited = true;
-            Ok(())
-        }
-        fn has_exited(&mut self) -> Result<bool, String> {
-            Ok(self.exited)
-        }
-    }
-
-    impl ProcessSpawner for FakeSpawner {
-        type Child = FakeChild;
-        fn spawn(&self, spec: CommandSpec) -> Result<Self::Child, String> {
-            let mut list = self.spawned.lock().unwrap();
-            list.push(spec);
-            Ok(FakeChild {
-                id: list.len(),
-                stopped: self.stopped.clone(),
-                exited: *self.exited.lock().unwrap(),
-            })
-        }
-    }
-
-    #[test]
-    fn spec_places_bundle_resources_first_on_path() {
-        let bundle = Path::new("bundle");
-        let s = spec(bundle, Path::new("data"));
-        let resources = bundle.join("resources");
-        assert_eq!(s.program.parent(), Some(resources.as_path()));
-        let path = s.env.get("PATH").expect("PATH is set");
-        assert_eq!(std::env::split_paths(path).next(), Some(resources));
-        assert_eq!(s.stdout_log.parent(), Some(Path::new("data/logs")));
-    }
-
-    #[test]
-    fn start_once_reap_exited_and_stop_on_drop() {
-        let spawner = FakeSpawner::default();
-        {
-            let sup = Supervised::new(spawner.clone(), spec(Path::new("b"), Path::new("d")));
-            sup.start().unwrap();
-            sup.start().unwrap();
-            assert!(sup.is_running());
-            assert_eq!(spawner.spawned.lock().unwrap().len(), 1);
-            sup.stop().unwrap();
-            assert!(!sup.is_running());
-            *spawner.exited.lock().unwrap() = true;
-            sup.start().unwrap();
-            assert!(!sup.is_running());
-            *spawner.exited.lock().unwrap() = false;
-            sup.start().unwrap();
-        }
-        assert_eq!(*spawner.stopped.lock().unwrap(), vec![1, 3]);
-    }
-}
+#[path = "stream_server_tests.rs"]
+mod tests;

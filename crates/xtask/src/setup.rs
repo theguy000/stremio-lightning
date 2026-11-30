@@ -4,19 +4,25 @@ use std::env;
 pub fn setup_current_platform() -> Result<()> {
     match env::consts::OS {
         "linux" => setup_linux(),
+        "macos" => setup_macos(),
         "windows" => setup_windows(),
         os => Err(format!("unsupported platform for native shell setup: {os}").into()),
     }
 }
 
-pub fn setup_linux() -> Result<()> {
-    require_program("bash", "install bash, then rerun: cargo xtask setup-linux")?;
-    require_program("curl", "install curl, then rerun: cargo xtask setup-linux")?;
-    require_program("tar", "install tar, then rerun: cargo xtask setup-linux")?;
+pub fn setup_macos() -> Result<()> {
+    run_unix_setup(
+        "setup-macos",
+        "scripts/download-macos-shell-deps.sh",
+        &["bash", "curl"],
+    )
+}
 
-    run_program(
-        bash_program(),
-        &[root().join("scripts/download-linux-shell-deps.sh")],
+pub fn setup_linux() -> Result<()> {
+    run_unix_setup(
+        "setup-linux",
+        "scripts/download-linux-shell-deps.sh",
+        &["bash", "curl", "tar"],
     )
 }
 
@@ -25,4 +31,14 @@ pub fn setup_windows() -> Result<()> {
         bash_program(),
         &[root().join("scripts/download-windows-shell-deps.sh")],
     )
+}
+
+fn run_unix_setup(command: &str, script: &str, required_tools: &[&str]) -> Result<()> {
+    for tool in required_tools {
+        require_program(
+            tool,
+            &format!("install {tool}, then rerun: cargo xtask {command}"),
+        )?;
+    }
+    run_program(bash_program(), &[root().join(script)])
 }
