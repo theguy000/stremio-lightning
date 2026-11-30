@@ -23,7 +23,7 @@ pub(crate) fn configure_linux_backend(data_dir: &Path) {
     {
         return;
     }
-    let mut builder = i_slint_backend_winit::EventLoopBuilder::with_user_event();
+    let mut builder = winit::event_loop::EventLoop::with_user_event();
     winit::platform::x11::EventLoopBuilderExtX11::with_x11(&mut builder);
     if let Ok(backend) = i_slint_backend_winit::Backend::builder()
         .with_event_loop_builder(builder)
