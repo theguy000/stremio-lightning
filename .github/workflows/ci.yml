@@ -103,7 +103,15 @@ jobs:
         with:
           cache-on-failure: true
 
+      - name: Cache Windows shell dependencies
+        id: windows-shell-deps-cache
+        uses: actions/cache@v4
+        with:
+          path: crates/stremio-lightning/resources
+          key: windows-shell-deps-${{ hashFiles('scripts/download-windows-shell-deps.sh') }}
+
       - name: Download Windows shell dependencies
+        if: steps.windows-shell-deps-cache.outputs.cache-hit != 'true'
         run: cargo xtask setup-windows
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -2,6 +2,16 @@ name: Build & Release
 
 on:
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: "Platforms to build"
+        type: choice
+        options: [all, linux, linux-appimage-deb, linux-flatpak, windows, macos]
+        default: all
+      skip_validation:
+        description: "Skip cargo fmt, clippy, and tests during packaging iteration (ignored on tags)"
+        type: boolean
+        default: false
   push:
     tags: ["v*"]
 
@@ -12,32 +22,33 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  CARGO_TERM_COLOR: always
+  # Skip DWARF/PDB generation for dev/test validation builds; --release is unaffected.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
 jobs:
-  linux:
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+  linux-appimage-deb:
+    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == 'linux' || inputs.platforms == 'linux-appimage-deb'
+    runs-on: blacksmith-8vcpu-ubuntu-2404
     container:
       # The AppImage bundles its libraries but not libc, so the build image sets
       # the oldest host it runs on. noble (glibc 2.39) covers Ubuntu 24.04 and
-      # newer. The Flatpak payload must stay below the GNOME 50 GLIBC ceiling;
-      # xtask rejects newer symbols.
+      # newer.
       image: ubuntu:noble
-      options: --privileged
-    env:
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
     steps:
-      - name: Install system dependencies (Linux)
+      - name: Install system dependencies (Linux AppImage/.deb)
         run: |
           apt-get update
-          apt-get install -y \
+          apt-get install -y --no-install-recommends \
             appstream \
             build-essential \
             ca-certificates \
             clang \
             curl \
             desktop-file-utils \
-            flatpak \
-            flatpak-builder \
             gh \
             git \
             libegl-dev \
@@ -50,7 +61,6 @@ jobs:
             libx11-dev \
             libxkbcommon-dev \
             mold \
-            ostree \
             patchelf \
             pkg-config
 
@@ -60,6 +70,10 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+
+      - name: Install cargo-nextest
+        if: github.event_name == 'push' || !inputs.skip_validation
+        uses: taiki-e/install-action@nextest
 
       - name: Rust cache
         uses: swatinem/rust-cache@v2
@@ -79,10 +93,11 @@ jobs:
           appstreamcli validate --strict --no-net assets/io.github.theguy000.stremio-lightning.metainfo.xml
 
       - name: Validate Rust before packaging
+        if: github.event_name == 'push' || !inputs.skip_validation
         run: |
           cargo fmt --all -- --check
           cargo clippy --workspace --all-targets
-          cargo test --workspace
+          cargo nextest run --workspace --profile ci
 
       - name: Download Linux shell dependencies
         run: cargo xtask setup-linux
@@ -95,21 +110,13 @@ jobs:
           curl -L --fail "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o "$HOME/.cache/appimage/appimagetool-x86_64.AppImage"
           chmod +x "$HOME/.cache/appimage/appimagetool-x86_64.AppImage"
 
-      - name: Install Flatpak runtime
-        run: |
-          flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --noninteractive flathub org.gnome.Platform//50 org.gnome.Sdk//50 org.freedesktop.Sdk.Extension.rust-stable//25.08
-
       - name: Build Linux AppImage
         run: cargo xtask package-linux-appimage
 
       - name: Build Linux installer package
         run: cargo xtask package-linux-deb
 
-      - name: Build Linux Flatpak bundle
-        run: cargo xtask package-linux-flatpak-builder
-
-      - name: Verify Linux artifacts and metadata
+      - name: Verify Linux AppImage and .deb artifacts
         shell: bash
         run: |
           set -euo pipefail
@@ -119,7 +126,6 @@ jobs:
 
           test -s dist/Stremio_Lightning_Linux-x86_64.AppImage
           test -s dist/stremio-lightning-linux-amd64.deb
-          test -s dist/Stremio_Lightning_Linux-x86_64.flatpak
 
           desktop-file-validate "target/appimage/stremio-lightning.AppDir/usr/share/applications/$APP_ID.desktop"
           grep -Fxq "Exec=stremio-lightning %U" "target/appimage/stremio-lightning.AppDir/usr/share/applications/$APP_ID.desktop"
@@ -128,6 +134,98 @@ jobs:
           dpkg-deb --extract dist/stremio-lightning-linux-amd64.deb "$INSPECT_ROOT/deb"
           desktop-file-validate "$INSPECT_ROOT/deb/usr/share/applications/$APP_ID.desktop"
           cmp assets/$APP_ID.desktop "$INSPECT_ROOT/deb/usr/share/applications/$APP_ID.desktop"
+
+      - name: Upload Linux portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Stremio_Lightning_Linux-x86_64.AppImage
+          path: dist/Stremio_Lightning_Linux-x86_64.AppImage
+
+      - name: Upload Linux installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: stremio-lightning-linux-amd64.deb
+          path: dist/stremio-lightning-linux-amd64.deb
+
+  linux-flatpak:
+    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == 'linux' || inputs.platforms == 'linux-flatpak'
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    container:
+      # The Flatpak payload must stay below the GNOME 50 GLIBC ceiling;
+      # xtask rejects newer symbols.
+      image: ubuntu:noble
+      options: --privileged
+
+    steps:
+      - name: Install system dependencies (Flatpak)
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            appstream \
+            build-essential \
+            ca-certificates \
+            clang \
+            curl \
+            desktop-file-utils \
+            flatpak \
+            flatpak-builder \
+            git \
+            mold \
+            ostree \
+            pkg-config
+
+      - uses: useblacksmith/checkout@v1
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache (xtask)
+        uses: swatinem/rust-cache@v2
+        with:
+          key: flatpak-xtask
+
+      - name: Set dynamic release version in files
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          TAG="${{ github.ref_name }}"
+          VERSION="${TAG#v}"
+          echo "Setting version to $VERSION"
+          cargo xtask bump-version "$VERSION"
+
+      - name: Cache Flatpak runtimes
+        uses: actions/cache@v4
+        with:
+          path: /var/lib/flatpak
+          key: linux-flatpak-runtimes-gnome-50-rust-25.08-v1
+
+      - name: Install Flatpak runtime
+        run: |
+          flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --noninteractive flathub org.gnome.Platform//50 org.gnome.Sdk//50 org.freedesktop.Sdk.Extension.rust-stable//25.08
+
+      - name: Cache flatpak-builder modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            .flatpak-builder/cache
+            .flatpak-builder/ccache
+          key: linux-flatpak-builder-${{ hashFiles('flatpak/io.github.theguy000.stremio-lightning.json') }}
+          restore-keys: |
+            linux-flatpak-builder-
+
+      - name: Build Linux Flatpak bundle
+        run: cargo xtask package-linux-flatpak-builder
+
+      - name: Verify Linux Flatpak artifact and metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_ID="io.github.theguy000.stremio-lightning"
+          INSPECT_ROOT="$(mktemp -d)"
+          trap 'rm -rf "$INSPECT_ROOT"' EXIT
+
+          test -s dist/Stremio_Lightning_Linux-x86_64.flatpak
 
           desktop-file-validate "target/flatpak-builder-build/files/share/applications/$APP_ID.desktop"
           appstreamcli validate --strict --no-net "target/flatpak-builder-build/files/share/metainfo/$APP_ID.metainfo.xml"
@@ -148,18 +246,6 @@ jobs:
           grep -Fq "<name>Stremio Lightning</name>" "$INSPECT_ROOT/flatpak-appstream.xml"
           grep -Fq "<summary>Lightweight native Stremio shell</summary>" "$INSPECT_ROOT/flatpak-appstream.xml"
 
-      - name: Upload Linux portable artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Stremio_Lightning_Linux-x86_64.AppImage
-          path: dist/Stremio_Lightning_Linux-x86_64.AppImage
-
-      - name: Upload Linux installer artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: stremio-lightning-linux-amd64.deb
-          path: dist/stremio-lightning-linux-amd64.deb
-
       - name: Upload Linux Flatpak artifact
         uses: actions/upload-artifact@v4
         with:
@@ -167,9 +253,8 @@ jobs:
           path: dist/Stremio_Lightning_Linux-x86_64.flatpak
 
   windows:
+    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == 'windows'
     runs-on: blacksmith-4vcpu-windows-2025
-    env:
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
     steps:
       - uses: actions/checkout@v4
@@ -179,6 +264,17 @@ jobs:
         with:
           components: rustfmt, clippy
           targets: x86_64-pc-windows-msvc
+
+      - name: Install cargo-nextest
+        if: github.event_name == 'push' || !inputs.skip_validation
+        uses: taiki-e/install-action@nextest
+
+      - name: Use lld-link when available
+        shell: pwsh
+        run: |
+          if (Get-Command lld-link -ErrorAction SilentlyContinue) {
+            "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=lld-link" | Out-File -FilePath $env:GITHUB_ENV -Append
+          }
 
       - name: Rust cache
         uses: swatinem/rust-cache@v2
@@ -200,12 +296,17 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Add libmpv DLL directory to PATH
+        shell: pwsh
+        run: Add-Content -Path $env:GITHUB_PATH -Value "$env:GITHUB_WORKSPACE\crates\stremio-lightning\resources"
+
       - name: Validate Rust before packaging
+        if: github.event_name == 'push' || !inputs.skip_validation
         shell: pwsh
         run: |
           cargo fmt --all -- --check
           cargo clippy --workspace --all-targets
-          cargo test --workspace
+          cargo nextest run --workspace --profile ci
 
       - name: Package Windows portable artifact
         run: cargo xtask package-windows-portable
@@ -262,9 +363,9 @@ jobs:
           path: dist/stremio-lightning-windows-setup.exe
 
   macos:
+    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == 'macos'
     runs-on: blacksmith-6vcpu-macos-15
     env:
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
       HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
@@ -276,6 +377,10 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+
+      - name: Install cargo-nextest
+        if: github.event_name == 'push' || !inputs.skip_validation
+        uses: taiki-e/install-action@nextest
 
       - name: Rust cache
         uses: swatinem/rust-cache@v2
@@ -300,10 +405,11 @@ jobs:
           cargo xtask bump-version "$VERSION"
 
       - name: Validate Rust before packaging
+        if: github.event_name == 'push' || !inputs.skip_validation
         run: |
           cargo fmt --all -- --check
           cargo clippy --workspace --all-targets
-          cargo test --workspace
+          cargo nextest run --workspace --profile ci
 
       - name: Download macOS shell dependencies
         run: cargo xtask setup-macos
@@ -348,7 +454,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, windows, macos]
+    needs: [linux-appimage-deb, linux-flatpak, windows, macos]
     runs-on: blacksmith-4vcpu-ubuntu-2404
     permissions:
       contents: write
