@@ -37,6 +37,7 @@ export component PlayerControlBar inherits Rectangle {
     callback set-volume(float);
     callback open-skip();
     callback cycle-scale();
+    callback toggle-pip();
 
     height: 7 * root.rem-size;
 
@@ -123,7 +124,7 @@ export component PlayerControlBar inherits Rectangle {
         property <length> square: 4 * root.rem-size;
         property <length> step: self.square + self.gap;
         property <length> last: self.width - self.square;
-        property <int> base-cluster: root.has-episodes ? 5 : 4;
+        property <int> base-cluster: root.has-episodes ? 6 : 5;
         property <int> cluster-count: self.base-cluster + 1 + (root.skip-submit ? 1 : 0);
         property <length> cluster: self.cluster-count * bar.step - self.gap;
         property <int> left-count: root.has-next ? 3 : 2;
@@ -210,7 +211,7 @@ export component PlayerControlBar inherits Rectangle {
             }
         }
         if root.has-episodes: PlayerButton {
-            x: bar.last - 2 * bar.step;
+            x: bar.last - 3 * bar.step;
             rem-size: root.rem-size;
             glyph: @image-url("../icons/episodes.svg");
             lit: root.drawer-open;
@@ -220,11 +221,17 @@ export component PlayerControlBar inherits Rectangle {
             }
         }
         PlayerButton {
-            x: bar.last - bar.step;
+            x: bar.last - 2 * bar.step;
             rem-size: root.rem-size;
             glyph: root.scale-glyph;
             says: root.scale-words;
             clicked => { root.cycle-scale(); }
+        }
+        PlayerButton {
+            x: bar.last - bar.step;
+            rem-size: root.rem-size;
+            glyph: @image-url("../icons/pip-enter.svg");
+            clicked => { root.toggle-pip(); }
         }
         PlayerButton {
             x: bar.last;

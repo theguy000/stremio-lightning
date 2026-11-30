@@ -61,13 +61,10 @@ impl Wiring {
         } else if self.app.player().playback_error() != status.error {
             self.app.player().set_playback_error(status.error.clone());
             ui.set_error(status.error.clone().into());
-            let logs_h = self.app.logs();
-            logs_h.record(
-                logs::Source::App,
-                "Player",
-                logs::Level::Error,
-                &status.error,
-            );
+            self.player_exit_pip();
+            self.app
+                .logs()
+                .record(logs::Source::App, "Player", logs::Level::Error, &status.error);
         }
 
         let (time, duration, sent, was_paused) = {
@@ -116,6 +113,7 @@ impl Wiring {
     }
 
     pub(super) fn player_back(&self) {
+        self.player_exit_pip();
         *self.browsed_language.lock().unwrap() = String::new();
         self.video.stop();
         self.video.show(false);
@@ -230,6 +228,7 @@ impl Wiring {
     pub(crate) fn sync_player_stream(&self) {
         let data = self.app.player().view();
         if !data.open {
+            self.player_exit_pip();
             self.video.show(false);
             self.clear_discord();
             *self.player_attempted.lock().unwrap() = None;
@@ -286,6 +285,7 @@ impl Wiring {
             }
             Err(message) => {
                 *self.player_attempted.lock().unwrap() = Some(data.key.clone());
+                self.player_exit_pip();
                 let _ = self.window.upgrade_in_event_loop(move |window| {
                     window
                         .global::<PlayerUi>()

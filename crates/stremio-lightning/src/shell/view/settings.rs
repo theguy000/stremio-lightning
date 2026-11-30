@@ -106,6 +106,8 @@ pub(crate) fn settings_view(data: &SettingsData, images: &Images) -> SettingsVie
         mpv_config: select_input_data(&data.mpv_config_menu),
         mpv_config_path: data.mpv_config_path.clone().into(),
         discord_rpc_enabled: data.discord_rpc_enabled,
+        show_linux_x11_pip: data.show_linux_x11_pip,
+        prefer_x11_for_pip: data.prefer_x11_for_pip,
         spotlight_enabled: data.spotlight.enabled,
         spotlight_show_rows: data.spotlight.show_catalog_rows,
         spotlight_is_default: data.spotlight.is_default,

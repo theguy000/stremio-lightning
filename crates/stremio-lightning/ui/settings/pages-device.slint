@@ -58,8 +58,36 @@ export component DevicePage inherits VerticalLayout {
             SettingsToggle { rem-size: root.rem-size; checked: SettingsUi.data.esc-exit-fullscreen; toggled(v) => { SettingsUi.toggle-option("escExitFullscreen", v); } }
         }
         SettingsRow {
-            rem-size: root.rem-size; label: "Show watching activity on Discord"; last: true; highlighted: SettingsUi.hit-row == "discord";
+            rem-size: root.rem-size; label: "Show watching activity on Discord"; last: !SettingsUi.data.show-linux-x11-pip; highlighted: SettingsUi.hit-row == "discord";
             SettingsToggle { rem-size: root.rem-size; checked: SettingsUi.data.discord-rpc-enabled; toggled(v) => { SettingsUi.toggle-option("discordRpcEnabled", v); } }
+        }
+        if SettingsUi.data.show-linux-x11-pip: SettingsRow {
+            rem-size: root.rem-size;
+            label: "Prefer X11 for Always-on-Top PiP";
+            description: SettingsUi.pip-x11-restart-needed
+                ? "Restart required to apply."
+                : "Uses XWayland on Wayland desktops so PiP stays on top automatically.";
+            last: true;
+            highlighted: SettingsUi.hit-row == "pipX11";
+
+            HorizontalLayout {
+                spacing: 0.75 * root.rem-size;
+                alignment: end;
+
+                if SettingsUi.pip-x11-restart-needed: SettingsRowButton {
+                    rem-size: root.rem-size;
+                    label: "Restart now";
+                    clicked => { SettingsUi.restart-app(); }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    SettingsToggle {
+                        rem-size: root.rem-size;
+                        checked: SettingsUi.data.prefer-x11-for-pip;
+                        toggled(v) => { SettingsUi.set-prefer-x11-for-pip(v); }
+                    }
+                }
+            }
         }
     }
 }

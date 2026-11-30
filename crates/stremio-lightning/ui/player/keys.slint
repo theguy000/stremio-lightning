@@ -9,6 +9,7 @@ export component PlayerKeyHandler inherits Rectangle {
     in property <float> seek-step: 10;
     in property <float> seek-short-step: 3;
     in property <bool> fullscreen: false;
+    in property <bool> pip: false;
     in property <bool> esc-exit-fullscreen: true;
     in-out property <string> menu;
     in-out property <bool> drawer-open;
@@ -29,6 +30,8 @@ export component PlayerKeyHandler inherits Rectangle {
     callback cycle-scale();
     callback play-next();
     callback toggle-fullscreen();
+    callback toggle-pip();
+    callback exit-pip();
     callback set-speed(float);
     callback step-subtitles-size(float);
     callback step-subtitles-offset(float);
@@ -101,6 +104,11 @@ export component PlayerKeyHandler inherits Rectangle {
                 pointer-hold-timer.running = true;
             }
         }
+    }
+
+    public function cancel-pointer-hold() {
+        pointer-hold-timer.running = false;
+        root.pointer-down = false;
     }
 
     public function pointer-hold-up() -> bool {
@@ -236,6 +244,10 @@ export component PlayerKeyHandler inherits Rectangle {
             activated => { if (root.live) { root.play-next(); } }
         }
         KeyBinding {
+            keys: @keys("p");
+            activated => { if (root.live) { root.toggle-pip(); } }
+        }
+        KeyBinding {
             keys: @keys("f");
             activated => { if (root.live) { root.toggle-fullscreen(); } }
         }
@@ -270,7 +282,9 @@ export component PlayerKeyHandler inherits Rectangle {
         KeyBinding {
             keys: @keys(Escape);
             activated => {
-                if (root.menu != "" || root.drawer-open || root.next-open) {
+                if (root.pip) {
+                    root.exit-pip();
+                } else if (root.menu != "" || root.drawer-open || root.next-open) {
                     root.close-menus();
                 } else if (root.fullscreen && root.esc-exit-fullscreen) {
                     root.toggle-fullscreen();

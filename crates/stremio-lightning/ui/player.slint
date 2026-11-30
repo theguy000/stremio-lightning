@@ -14,6 +14,7 @@ import {
     PlayerToastIndicator,
     PlayerVolumeIndicator,
 } from "player/overlays.slint";
+import { PlayerPipOverlay } from "player/pip-overlay.slint";
 import { PlayerSideDrawer } from "player/side-drawer.slint";
 import { PlayerSpeedHoldPill } from "player/speed-hold-pill.slint";
 import { PlayerUi } from "player/state.slint";
@@ -53,6 +54,9 @@ export component PlayerScreen inherits Rectangle {
     property <bool> remaining-mode: false;
     property <float> drag-time: -1;
     property <bool> pressed-here: false;
+    property <length> press-x: 0px;
+    property <length> press-y: 0px;
+    property <bool> pip-dragged: false;
     property <float> shown-time: root.drag-time >= 0 ? root.drag-time : PlayerUi.time;
     property <image> volume-glyph: root.muted-state || root.volume-state <= 0 ? @image-url("icons/volume-mute.svg") : (root.volume-state < 30 ? @image-url("icons/volume-low.svg") : (root.volume-state < 70 ? @image-url("icons/volume-medium.svg") : @image-url("icons/volume-high.svg")));
     property <image> scale-glyph: root.scale-state == "cover" ? @image-url("icons/video-scale-crop.svg") : (root.scale-state == "fill" ? @image-url("icons/video-scale-stretch.svg") : @image-url("icons/video-scale-fit.svg"));
@@ -80,39 +84,12 @@ export component PlayerScreen inherits Rectangle {
 
     background: transparent;
 
-    idle-clock := Timer {
-        interval: 500ms;
-        running: root.idle < 6;
-        triggered => { root.idle = root.idle + 1; }
-    }
-    pulse-clock := Timer {
-        interval: 1s;
-        running: !PlayerUi.loaded && PlayerUi.error == "";
-        triggered => { root.pulse = !root.pulse; }
-    }
-    volume-clock := Timer {
-        interval: 1500ms;
-        running: false;
-        triggered => { root.volume-shown = false; }
-    }
-    indicator-clock := Timer {
-        interval: 1s;
-        running: false;
-        triggered => { root.indicator = ""; }
-    }
-    drag-clock := Timer {
-        interval: 1s;
-        running: false;
-        triggered => { root.drag-time = -1; }
-    }
-    suppress-speed-toast-clock := Timer {
-        interval: 300ms;
-        running: false;
-        triggered => {
-            self.running = false;
-            root.suppress-next-speed-toast = false;
-        }
-    }
+    idle-clock := Timer { interval: 500ms; running: root.idle < 6; triggered => { root.idle = root.idle + 1; } }
+    pulse-clock := Timer { interval: 1s; running: !PlayerUi.loaded && PlayerUi.error == ""; triggered => { root.pulse = !root.pulse; } }
+    volume-clock := Timer { interval: 1500ms; running: false; triggered => { root.volume-shown = false; } }
+    indicator-clock := Timer { interval: 1s; running: false; triggered => { root.indicator = ""; } }
+    drag-clock := Timer { interval: 1s; running: false; triggered => { root.drag-time = -1; } }
+    suppress-speed-toast-clock := Timer { interval: 300ms; running: false; triggered => { self.running = false; root.suppress-next-speed-toast = false; } }
 
     changed volume-state => {
         root.idle = 0;
@@ -156,17 +133,26 @@ export component PlayerScreen inherits Rectangle {
         pointer-event(event) => {
             if (event.kind == PointerEventKind.move || event.kind == PointerEventKind.down) { root.idle = 0; }
             if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
-                root.pressed-here = true;
+                root.pressed-here = true; root.pip-dragged = false;
+                root.press-x = self.mouse-x; root.press-y = self.mouse-y;
                 if (PlayerUi.loaded) { key-handler.pointer-hold-down(); }
             }
+            if (event.kind == PointerEventKind.move && PlayerUi.pip && root.pressed-here && !root.speed-hold-active && !root.pip-dragged) {
+                if (Math.abs(self.mouse-x - root.press-x) > 6px || Math.abs(self.mouse-y - root.press-y) > 6px) {
+                    root.pip-dragged = true; root.pressed-here = false;
+                    key-handler.cancel-pointer-hold(); PlayerUi.start-pip-drag();
+                }
+            }
             if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
-                key-handler.pointer-hold-up();
-                root.pressed-here = false;
+                key-handler.pointer-hold-up(); root.pressed-here = false;
             }
         }
-        double-clicked => { PlayerUi.toggle-fullscreen(); }
+        double-clicked => {
+            if (PlayerUi.pip) { PlayerUi.exit-pip(); } else { PlayerUi.toggle-fullscreen(); }
+        }
         clicked => {
-            if (PlayerUi.menu != "" || root.drawer-open || root.next-open) { root.close-menus(); }
+            if (root.pip-dragged) { root.pip-dragged = false; }
+            else if (!PlayerUi.pip && (PlayerUi.menu != "" || root.drawer-open || root.next-open)) { root.close-menus(); }
             else if (PlayerUi.loaded && root.pressed-here && !root.speed-hold-active) { PlayerUi.play-pause(); }
             root.pressed-here = false;
         }
@@ -199,22 +185,29 @@ export component PlayerScreen inherits Rectangle {
         x: (root.width - self.width) / 2; y: root.height - 14 * root.rem-size;
         rem-size: root.rem-size; text: root.indicator;
     }
-    if root.controls-visible: PlayerNavBar {
-        x: 0; y: 0; width: root.width; rem-size: root.rem-size;
-        title: PlayerUi.title; fullscreen: PlayerUi.fullscreen;
-        back => { PlayerUi.back(); }
-        toggle-fullscreen => { PlayerUi.toggle-fullscreen(); }
+    if PlayerUi.pip && root.controls-visible: PlayerPipOverlay {
+        x: 0; y: 0; width: root.width; height: root.height;
+        title: PlayerUi.title; loaded: PlayerUi.loaded; paused: PlayerUi.paused; can-seek: root.can-seek;
+        shown-time: root.shown-time; duration: PlayerUi.duration; buffered: PlayerUi.buffered;
+        volume: root.volume-state; muted: root.muted-state; volume-glyph: root.volume-glyph; skip-marks: PlayerUi.skip-marks;
+        play-pause => { PlayerUi.play-pause(); } toggle-muted => { PlayerUi.toggle-muted(); }
+        set-volume(v) => { PlayerUi.set-volume(v); } exit-pip => { PlayerUi.exit-pip(); } activity => { root.idle = 0; }
+        seek-preview(v) => { root.drag-time = v; }
+        seek-commit(v) => { root.drag-time = v; PlayerUi.seek(v); drag-clock.running = false; drag-clock.running = true; }
     }
-    if PlayerUi.has-episodes && root.controls-visible && !root.drawer-open: PlayerDrawerTab {
+    if !PlayerUi.pip && root.controls-visible: PlayerNavBar {
+        x: 0; y: 0; width: root.width; rem-size: root.rem-size; title: PlayerUi.title; fullscreen: PlayerUi.fullscreen;
+        back => { PlayerUi.back(); } toggle-fullscreen => { PlayerUi.toggle-fullscreen(); }
+    }
+    if !PlayerUi.pip && PlayerUi.has-episodes && root.controls-visible && !root.drawer-open: PlayerDrawerTab {
         x: root.width - 3.5 * root.rem-size; y: (root.height - self.height) / 2; rem-size: root.rem-size;
         clicked => { root.drawer-open = true; PlayerUi.menu = ""; }
     }
-    if PlayerUi.skip-visible: PlayerSkipDisc {
+    if !PlayerUi.pip && PlayerUi.skip-visible: PlayerSkipDisc {
         x: root.width - self.width - 1.7 * root.rem-size; y: root.height - self.height - 9 * root.rem-size;
-        rem-size: root.rem-size;
-        clicked => { PlayerUi.skip(); }
+        rem-size: root.rem-size; clicked => { PlayerUi.skip(); }
     }
-    if root.controls-visible: PlayerControlBar {
+    if !PlayerUi.pip && root.controls-visible: PlayerControlBar {
         x: 0; y: root.height - self.height; width: root.width; rem-size: root.rem-size;
         loaded: PlayerUi.loaded; paused: PlayerUi.paused; can-seek: root.can-seek;
         shown-time: root.shown-time; duration: PlayerUi.duration; remaining: root.remaining;
@@ -226,18 +219,15 @@ export component PlayerScreen inherits Rectangle {
         remaining-mode <=> root.remaining-mode; menu <=> PlayerUi.menu; drawer-open <=> root.drawer-open;
         seek-preview(v) => { root.drag-time = v; }
         seek-commit(v) => { root.drag-time = v; PlayerUi.seek(v); drag-clock.running = false; drag-clock.running = true; }
-        play-pause => { PlayerUi.play-pause(); }
-        play-next => { PlayerUi.play-next(); }
-        toggle-muted => { PlayerUi.toggle-muted(); }
-        set-volume(v) => { PlayerUi.set-volume(v); }
-        open-skip => { PlayerUi.open-skip(); }
-        cycle-scale => { PlayerUi.cycle-scale(); }
+        play-pause => { PlayerUi.play-pause(); } play-next => { PlayerUi.play-next(); }
+        toggle-muted => { PlayerUi.toggle-muted(); } set-volume(v) => { PlayerUi.set-volume(v); }
+        open-skip => { PlayerUi.open-skip(); } cycle-scale => { PlayerUi.cycle-scale(); } toggle-pip => { PlayerUi.toggle-pip(); }
     }
-    if PlayerUi.menu != "": Rectangle {
+    if !PlayerUi.pip && PlayerUi.menu != "": Rectangle {
         x: 0; y: 0; width: root.width; height: root.height - 7 * root.rem-size; background: transparent;
         TouchArea { clicked => { PlayerUi.menu = ""; } }
     }
-    if PlayerUi.menu != "" && root.controls-visible: PlayerMenusPopup {
+    if !PlayerUi.pip && PlayerUi.menu != "" && root.controls-visible: PlayerMenusPopup {
         x: root.width - self.width - 4 * root.rem-size; y: root.height - self.height - 7.5 * root.rem-size;
         rem-size: root.rem-size; menu: PlayerUi.menu; time: PlayerUi.time; speed: PlayerUi.speed;
         audio-tracks: PlayerUi.audio-tracks; subtitle-languages: PlayerUi.subtitle-languages;
@@ -258,42 +248,33 @@ export component PlayerScreen inherits Rectangle {
         submit-skip(k, s, e) => { PlayerUi.submit-skip(k, s, e); }
         vote-skip(id, up) => { PlayerUi.vote-skip(id, up); }
     }
-    if root.drawer-open: PlayerSideDrawer {
+    if !PlayerUi.pip && root.drawer-open: PlayerSideDrawer {
         x: root.width - self.width; y: 0; height: root.height; rem-size: root.rem-size;
         logo: PlayerUi.logo; has-logo: PlayerUi.has-logo; preview: PlayerUi.preview;
         has-episodes: PlayerUi.has-episodes; seasons: PlayerUi.seasons; season-index: PlayerUi.season-index;
         season-title: PlayerUi.season-title; episodes: PlayerUi.episodes;
-        close => { root.drawer-open = false; }
-        select-season(i) => { PlayerUi.select-season(i); }
+        close => { root.drawer-open = false; } select-season(i) => { PlayerUi.select-season(i); }
         select-episode(id) => { root.drawer-open = false; PlayerUi.select-episode(id); }
     }
-    if root.next-open: PlayerNextVideoPopup {
+    if !PlayerUi.pip && root.next-open: PlayerNextVideoPopup {
         x: root.width - self.width - 4 * root.rem-size; y: root.height - self.height - 7.5 * root.rem-size;
         rem-size: root.rem-size; remaining: root.remaining; next-label: PlayerUi.next-label;
-        dismiss => { root.next-dismissed = true; }
-        play-next => { PlayerUi.play-next(); }
+        dismiss => { root.next-dismissed = true; } play-next => { PlayerUi.play-next(); }
     }
     key-handler := PlayerKeyHandler {
-        live: PlayerUi.menu == "" && !root.drawer-open && !root.next-open;
-        paused: PlayerUi.paused;
-        has-episodes: PlayerUi.has-episodes; next-open: root.next-open;
+        live: PlayerUi.pip || (PlayerUi.menu == "" && !root.drawer-open && !root.next-open);
+        paused: PlayerUi.paused; has-episodes: PlayerUi.has-episodes; next-open: root.next-open;
         volume: PlayerUi.volume; speed: PlayerUi.speed;
         seek-step: PlayerUi.seek-step; seek-short-step: PlayerUi.seek-short-step;
-        fullscreen: PlayerUi.fullscreen; esc-exit-fullscreen: PlayerUi.esc-exit-fullscreen;
-        menu <=> PlayerUi.menu; drawer-open <=> root.drawer-open;
-        speed-hold-active <=> root.speed-hold-active;
-        play-pause => { PlayerUi.play-pause(); }
-        seek-by(o) => { PlayerUi.seek-by(o); }
-        set-volume(v) => { PlayerUi.set-volume(v); }
-        toggle-muted => { PlayerUi.toggle-muted(); }
-        toggle-subtitles => { PlayerUi.toggle-subtitles(); }
-        cycle-scale => { PlayerUi.cycle-scale(); }
-        play-next => { PlayerUi.play-next(); }
-        toggle-fullscreen => { PlayerUi.toggle-fullscreen(); }
-        set-speed(v) => { PlayerUi.set-speed(v); }
-        step-subtitles-size(d) => { PlayerUi.step-subtitles-size(d); }
+        fullscreen: PlayerUi.fullscreen; pip: PlayerUi.pip; esc-exit-fullscreen: PlayerUi.esc-exit-fullscreen;
+        menu <=> PlayerUi.menu; drawer-open <=> root.drawer-open; speed-hold-active <=> root.speed-hold-active;
+        play-pause => { PlayerUi.play-pause(); } seek-by(o) => { PlayerUi.seek-by(o); }
+        set-volume(v) => { PlayerUi.set-volume(v); } toggle-muted => { PlayerUi.toggle-muted(); }
+        toggle-subtitles => { PlayerUi.toggle-subtitles(); } cycle-scale => { PlayerUi.cycle-scale(); }
+        play-next => { PlayerUi.play-next(); } toggle-fullscreen => { PlayerUi.toggle-fullscreen(); }
+        toggle-pip => { PlayerUi.toggle-pip(); } exit-pip => { PlayerUi.exit-pip(); }
+        set-speed(v) => { PlayerUi.set-speed(v); } step-subtitles-size(d) => { PlayerUi.step-subtitles-size(d); }
         step-subtitles-offset(d) => { PlayerUi.step-subtitles-offset(d); }
-        close-menus => { root.close-menus(); }
-        back => { PlayerUi.back(); }
+        close-menus => { root.close-menus(); } back => { PlayerUi.back(); }
     }
 }
