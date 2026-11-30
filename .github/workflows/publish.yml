@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   linux:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     container:
       # The AppImage bundles its libraries but not libc, so the build image sets
       # the oldest host it runs on. noble (glibc 2.39) covers Ubuntu 24.04 and
@@ -54,7 +54,7 @@ jobs:
             patchelf \
             pkg-config
 
-      - uses: actions/checkout@v4
+      - uses: useblacksmith/checkout@v1
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -167,7 +167,7 @@ jobs:
           path: dist/Stremio_Lightning_Linux-x86_64.flatpak
 
   windows:
-    runs-on: windows-latest
+    runs-on: blacksmith-4vcpu-windows-2025
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
@@ -262,7 +262,7 @@ jobs:
           path: dist/stremio-lightning-windows-setup.exe
 
   macos:
-    runs-on: macos-latest
+    runs-on: blacksmith-6vcpu-macos-15
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
       HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -349,7 +349,7 @@ jobs:
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [linux, windows, macos]
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     permissions:
       contents: write
 
