@@ -1,4 +1,4 @@
-// Minimal hover-only overlay shown inside Picture-in-Picture mode.
+// Minimal hover-only bottom overlay shown inside Picture-in-Picture mode.
 import { Theme } from "../theme.slint";
 import { PlayerSlider } from "slider.slint";
 import { PlayerText, SkipMark } from "types.slint";
@@ -32,7 +32,6 @@ component PipIconButton inherits Rectangle {
 }
 
 export component PlayerPipOverlay inherits Rectangle {
-    in property <string> title;
     in property <bool> loaded;
     in property <bool> paused;
     in property <bool> can-seek;
@@ -54,38 +53,7 @@ export component PlayerPipOverlay inherits Rectangle {
 
     background: transparent;
 
-    // Top bar: translucent gradient, elided title (pointer-transparent for dragging), and Exit PiP.
-    Rectangle {
-        x: 0;
-        y: 0;
-        width: root.width;
-        height: 44px;
-        background: @linear-gradient(180deg, #00000099 0%, transparent 100%);
-
-        Text {
-            x: 12px;
-            y: 0;
-            width: Math.max(0px, parent.width - 56px);
-            height: 36px;
-            text: root.title;
-            font-size: 12px;
-            font-weight: 500;
-            color: Theme.text;
-            opacity: 0.9;
-            vertical-alignment: center;
-            overflow: elide;
-        }
-
-        PipIconButton {
-            x: parent.width - self.width - 6px;
-            y: 4px;
-            glyph: @image-url("../icons/pip-exit.svg");
-            label: "Exit Picture-in-Picture";
-            clicked => { root.exit-pip(); }
-        }
-    }
-
-    // Bottom bar: thin seek bar + compact transport controls.
+    // Bottom bar only: thin seek bar + compact transport controls + single Exit PiP button.
     bottom := Rectangle {
         x: 0;
         y: root.height - self.height;
@@ -175,7 +143,7 @@ export component PlayerPipOverlay inherits Rectangle {
             PipIconButton {
                 x: row.width - self.width;
                 y: 1px;
-                glyph: @image-url("../icons/pip-exit.svg");
+                glyph: @image-url("../icons/maximize.svg");
                 label: "Exit Picture-in-Picture";
                 clicked => { root.exit-pip(); }
             }

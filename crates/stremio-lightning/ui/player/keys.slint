@@ -10,6 +10,7 @@ export component PlayerKeyHandler inherits Rectangle {
     in property <float> seek-short-step: 3;
     in property <bool> fullscreen: false;
     in property <bool> pip: false;
+    in property <bool> pointer-pressed: false;
     in property <bool> esc-exit-fullscreen: true;
     in-out property <string> menu;
     in-out property <bool> drawer-open;
@@ -78,14 +79,14 @@ export component PlayerKeyHandler inherits Rectangle {
         }
     }
 
+    changed pointer-pressed => { if (!self.pointer-pressed && root.pointer-down) { root.pointer-hold-up(); } }
+
     pointer-hold-timer := Timer {
-        interval: 250ms;
-        running: false;
+        interval: 400ms; running: false;
         triggered => {
             self.running = false;
-            if (root.pointer-down && root.live) {
-                root.pointer-holding = true;
-                root.activate-speed-hold();
+            if (root.pointer-down && root.pointer-pressed && root.live) {
+                root.pointer-holding = true; root.activate-speed-hold();
             }
         }
     }
