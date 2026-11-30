@@ -5,7 +5,8 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
-const UPDATE_MANIFEST_URL: &str = "https://theguy000.github.io/stremio-lightning/latest.json";
+const UPDATE_MANIFEST_URL: &str =
+    "https://stremio-lightning-app.github.io/stremio-lightning/latest.json";
 const USER_AGENT: &str = "stremio-lightning-updater";
 
 #[derive(Clone, Debug, PartialEq, Eq)]

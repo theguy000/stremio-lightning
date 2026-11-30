@@ -71,20 +71,20 @@ read -r -p "Press Enter to close. "
 REOF
 cat > "$BIN/run-flatpak.sh" <<'REOF'
 #!/bin/bash
-if ! flatpak info io.github.theguy000.stremio-lightning >/dev/null 2>&1; then
+if ! flatpak info io.github.stremio_lightning_app.stremio-lightning >/dev/null 2>&1; then
   sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
   sudo flatpak install -y --noninteractive --system --bundle "$HOME/packages/stremio-lightning.flatpak"
 fi
-flatpak run io.github.theguy000.stremio-lightning
+flatpak run io.github.stremio_lightning_app.stremio-lightning
 rc=$?
-echo; echo "Exited with code $rc. Logs: ~/.var/app/io.github.theguy000.stremio-lightning/"
+echo; echo "Exited with code $rc. Logs: ~/.var/app/io.github.stremio_lightning_app.stremio-lightning/"
 read -r -p "Press Enter to close. "
 REOF
 
 cat > "$BIN/show-logs.sh" <<'REOF'
 #!/bin/bash
 # Prints the end of the newest app log, so it can be copied from this window.
-for d in "$HOME/.local/share/stremio-lightning/logs" "$HOME/.var/app/io.github.theguy000.stremio-lightning/data/stremio-lightning/logs"; do
+for d in "$HOME/.local/share/stremio-lightning/logs" "$HOME/.var/app/io.github.stremio_lightning_app.stremio-lightning/data/stremio-lightning/logs"; do
   f=$(ls -t "$d"/* 2>/dev/null | head -1)
   echo "===== $d"
   if [ -n "$f" ]; then echo "file: $f"; tail -n 80 "$f"; else echo "(no log files)"; fi
@@ -183,7 +183,7 @@ REPORT=$DESK/REPORT.txt
   echo "== flatpak: install and check libraries inside the sandbox"
   flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>&1 | tail -2
   flatpak install -y --noninteractive --system --bundle "$PKG/stremio-lightning.flatpak" 2>&1 | tail -5
-  flatpak run --command=sh io.github.theguy000.stremio-lightning -c 'S=$(find /app -name stream-server -type f | head -1); echo "binary: $S"; ldd "$S" | grep "not found" || echo "all libraries found"' 2>&1
+  flatpak run --command=sh io.github.stremio_lightning_app.stremio-lightning -c 'S=$(find /app -name stream-server -type f | head -1); echo "binary: $S"; ldd "$S" | grep "not found" || echo "all libraries found"' 2>&1
   echo
   echo "== done $(date -u +%FT%TZ)"
 } > "$REPORT" 2>&1

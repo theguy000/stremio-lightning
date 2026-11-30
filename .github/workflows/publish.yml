@@ -89,8 +89,8 @@ jobs:
 
       - name: Validate Linux metadata
         run: |
-          desktop-file-validate assets/io.github.theguy000.stremio-lightning.desktop
-          appstreamcli validate --strict --no-net assets/io.github.theguy000.stremio-lightning.metainfo.xml
+          desktop-file-validate assets/io.github.stremio_lightning_app.stremio-lightning.desktop
+          appstreamcli validate --strict --no-net assets/io.github.stremio_lightning_app.stremio-lightning.metainfo.xml
 
       - name: Validate Rust before packaging
         if: github.event_name == 'push' || !inputs.skip_validation
@@ -120,7 +120,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APP_ID="io.github.theguy000.stremio-lightning"
+          APP_ID="io.github.stremio_lightning_app.stremio-lightning"
           INSPECT_ROOT="$(mktemp -d)"
           trap 'rm -rf "$INSPECT_ROOT"' EXIT
 
@@ -197,12 +197,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /var/lib/flatpak
-          key: linux-flatpak-runtimes-gnome-50-rust-25.08-v1
+          key: linux-flatpak-runtimes-gnome-50-rust-25.08-builder-v1
 
       - name: Install Flatpak runtime
         run: |
           flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --noninteractive flathub org.gnome.Platform//50 org.gnome.Sdk//50 org.freedesktop.Sdk.Extension.rust-stable//25.08
+          flatpak install --noninteractive flathub org.gnome.Platform//50 org.gnome.Sdk//50 org.freedesktop.Sdk.Extension.rust-stable//25.08 org.flatpak.Builder
 
       - name: Cache flatpak-builder modules
         uses: actions/cache@v4
@@ -210,7 +210,7 @@ jobs:
           path: |
             .flatpak-builder/cache
             .flatpak-builder/ccache
-          key: linux-flatpak-builder-${{ hashFiles('flatpak/io.github.theguy000.stremio-lightning.json') }}
+          key: linux-flatpak-builder-${{ hashFiles('flatpak/io.github.stremio_lightning_app.stremio-lightning.json') }}
           restore-keys: |
             linux-flatpak-builder-
 
@@ -221,7 +221,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APP_ID="io.github.theguy000.stremio-lightning"
+          APP_ID="io.github.stremio_lightning_app.stremio-lightning"
           INSPECT_ROOT="$(mktemp -d)"
           trap 'rm -rf "$INSPECT_ROOT"' EXIT
 
@@ -245,6 +245,8 @@ jobs:
           grep -Fq "<id>$APP_ID</id>" "$INSPECT_ROOT/flatpak-appstream.xml"
           grep -Fq "<name>Stremio Lightning</name>" "$INSPECT_ROOT/flatpak-appstream.xml"
           grep -Fq "<summary>Lightweight native Stremio shell</summary>" "$INSPECT_ROOT/flatpak-appstream.xml"
+          printf '{"%s": ["appstream-external-screenshot-url", "appstream-screenshots-not-mirrored-in-ostree"]}\n' "$APP_ID" > "$INSPECT_ROOT/lint-exceptions.json"
+          flatpak run --filesystem="$PWD":ro --filesystem="$INSPECT_ROOT":ro --command=flatpak-builder-lint org.flatpak.Builder --exceptions --user-exceptions "$INSPECT_ROOT/lint-exceptions.json" repo "$PWD/target/flatpak-builder-repo"
 
       - name: Upload Linux Flatpak artifact
         uses: actions/upload-artifact@v4

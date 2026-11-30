@@ -12,12 +12,12 @@ pub fn bump_version_in(root: &Path, new_version: &str) -> Result<()> {
         );
     }
 
-    let metainfo_path = root.join("assets/io.github.theguy000.stremio-lightning.metainfo.xml");
+    let metainfo_path = root.join(format!("assets/{}.metainfo.xml", crate::APP_ID));
     let metainfo = fs::read_to_string(&metainfo_path)
         .map_err(|error| format!("failed to read {}: {error}", metainfo_path.display()))?;
     if !has_dated_metainfo_release(&metainfo, new_version) {
         return Err(format!(
-            "missing dated AppStream release {new_version}. Add it to assets/io.github.theguy000.stremio-lightning.metainfo.xml before tagging."
+            "missing dated AppStream release {new_version}. Add it to assets/io.github.stremio_lightning_app.stremio-lightning.metainfo.xml before tagging."
         )
         .into());
     }
@@ -243,7 +243,7 @@ mod tests {
     fn bumps_workspace_manifest_and_plist_while_preserving_workspace_inheritance() {
         let root = temp_root("bump");
         write_file(
-            root.join("assets/io.github.theguy000.stremio-lightning.metainfo.xml"),
+            root.join("assets/io.github.stremio_lightning_app.stremio-lightning.metainfo.xml"),
             r#"<component><releases><release version="0.2.0" date="2026-11-13"/></releases></component>"#,
         )
         .unwrap();
@@ -283,7 +283,7 @@ mod tests {
     fn rejects_missing_metainfo_release() {
         let root = temp_root("missing-release");
         write_file(
-            root.join("assets/io.github.theguy000.stremio-lightning.metainfo.xml"),
+            root.join("assets/io.github.stremio_lightning_app.stremio-lightning.metainfo.xml"),
             r#"<component><releases><release version="0.1.5" date="2026-07-25"/></releases></component>"#,
         )
         .unwrap();

@@ -4,10 +4,10 @@
 set -euo pipefail
 
 # The headless build of stream-server (no tray, TUI or settings window), mirrored
-# at theguy000/stream-server. It is pinned by SHA-256; there is no fallback.
+# at stremio-lightning-app/stream-server. It is pinned by SHA-256; there is no fallback.
 STREAM_SERVER_VERSION="v0.1.8-lightning.rc2"
 STREAM_SERVER_SHA256="34de1e4cef846938d6d652597ddd64c285ac24a1db52ced4332ec6b5bf32a0d5"
-STREAM_SERVER_URL="https://github.com/theguy000/stream-server/releases/download/$STREAM_SERVER_VERSION/stream-server-linux-amd64-headless"
+STREAM_SERVER_URL="https://github.com/stremio-lightning-app/stream-server/releases/download/$STREAM_SERVER_VERSION/stream-server-linux-amd64-headless"
 
 # Static FFmpeg from BtbN/FFmpeg-Builds, which publishes to GitHub releases.
 # The previous source, johnvansickle.com, is not reachable from CI runners.
@@ -18,8 +18,8 @@ STREAM_SERVER_URL="https://github.com/theguy000/stream-server/releases/download/
 # is republished, so the checksum below has to be moved with it when packaging is next touched;
 # a mismatch fails the download rather than shipping a different binary.
 FFMPEG_RELEASE="latest"
-FFMPEG_ASSET="ffmpeg-n9.0-latest-linux64-gpl-9.0.tar.xz"
-FFMPEG_SHA256="df67284e967a05cf33e9ed227d15933d6c89047b7e277c5c61f7874dabd052f3"
+FFMPEG_ASSET="ffmpeg-n9.1-latest-linux64-gpl-9.1.tar.xz"
+FFMPEG_SHA256="a9e47f20f36c57363fda74a1a4bb5d36d4dab671448fb92000251bef10dadb69"
 FFMPEG_LINUX_URL="https://github.com/BtbN/FFmpeg-Builds/releases/download/$FFMPEG_RELEASE/$FFMPEG_ASSET"
 
 LINUX_DIR="crates/stremio-lightning"

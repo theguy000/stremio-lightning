@@ -35,14 +35,14 @@
 ### Installation
 
 - **Windows (Installer/Portable)**
-  Download and run the installer or portable archive from the [latest release](https://github.com/theguy000/stremio-lightning/releases/latest).
+  Download and run the installer or portable archive from the [latest release](https://github.com/stremio-lightning-app/stremio-lightning/releases/latest).
 
 - **Linux**
   One-click install with Flatpak:
   ```bash
-  curl -fsSL https://raw.githubusercontent.com/theguy000/stremio-lightning/master/scripts/install-linux-flatpak.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/stremio-lightning-app/stremio-lightning/master/scripts/install-linux-flatpak.sh | bash
   ```
-  *(Debian `.deb` and AppImage packages are also available in the [latest release](https://github.com/theguy000/stremio-lightning/releases/latest).)*
+  *(Debian `.deb` and AppImage packages are also available in the [latest release](https://github.com/stremio-lightning-app/stremio-lightning/releases/latest).)*
 
 
 ## Development

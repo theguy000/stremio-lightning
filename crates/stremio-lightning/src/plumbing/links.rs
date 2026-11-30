@@ -5,7 +5,7 @@
 pub fn resolve(kind: &str) -> Option<String> {
     match kind {
         "support" => Some("https://stremio.zendesk.com/hc/en-us".to_string()),
-        "source" => Some("https://github.com/theguy000/stremio-lightning".to_string()),
+        "source" => Some("https://github.com/stremio-lightning-app/stremio-lightning".to_string()),
         "tos" => Some("https://www.stremio.com/tos".to_string()),
         "privacy" => Some("https://www.stremio.com/privacy".to_string()),
         "reset-password" => Some("https://www.strem.io/reset-password/".to_string()),

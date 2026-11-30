@@ -1,5 +1,5 @@
 {
-    "app-id": "io.github.theguy000.stremio-lightning",
+    "app-id": "io.github.stremio_lightning_app.stremio-lightning",
     "runtime": "org.gnome.Platform",
     "runtime-version": "50",
     "sdk": "org.gnome.Sdk",
@@ -27,13 +27,11 @@
         "--socket=pulseaudio",
         "--share=ipc",
         "--share=network",
-        "--device=dri",
-        "--device=input",
+        "--device=all",
         "--filesystem=xdg-run/app/com.discordapp.Discord:create",
         "--persist=.stremio-lightning",
         "--filesystem=xdg-download",
-        "--talk-name=org.kde.StatusNotifierWatcher",
-        "--own-name=org.mpris.MediaPlayer2.io.github.theguy000.stremio-lightning"
+        "--talk-name=org.kde.StatusNotifierWatcher"
     ],
     "build-options": {
         "append-path": "/usr/lib/sdk/rust-stable/bin"
@@ -120,9 +118,9 @@
                 "install -Dm755 stream-server-linux-amd64-headless /app/lib/stremio-lightning/resources/stream-server",
                 "ln -s /usr/bin/ffmpeg /app/lib/stremio-lightning/resources/ffmpeg",
                 "ln -s /usr/bin/ffprobe /app/lib/stremio-lightning/resources/ffprobe",
-                "install -Dm644 assets/icons/128x128.png /app/share/icons/hicolor/128x128/apps/io.github.theguy000.stremio-lightning.png",
-                "install -Dm644 assets/io.github.theguy000.stremio-lightning.desktop /app/share/applications/io.github.theguy000.stremio-lightning.desktop",
-                "install -Dm644 assets/io.github.theguy000.stremio-lightning.metainfo.xml /app/share/metainfo/io.github.theguy000.stremio-lightning.metainfo.xml",
+                "install -Dm644 assets/icons/128x128.png /app/share/icons/hicolor/128x128/apps/io.github.stremio_lightning_app.stremio-lightning.png",
+                "install -Dm644 assets/io.github.stremio_lightning_app.stremio-lightning.desktop /app/share/applications/io.github.stremio_lightning_app.stremio-lightning.desktop",
+                "install -Dm644 assets/io.github.stremio_lightning_app.stremio-lightning.metainfo.xml /app/share/metainfo/io.github.stremio_lightning_app.stremio-lightning.metainfo.xml",
                 "mkdir -p /app/bin",
                 "echo '#!/bin/sh' > /app/bin/stremio-lightning",
                 "echo 'set -eu' >> /app/bin/stremio-lightning",
@@ -138,7 +136,7 @@
                 },
                 {
                     "type": "file",
-                    "url": "https://github.com/theguy000/stream-server/releases/download/v0.1.8-lightning.rc2/stream-server-linux-amd64-headless",
+                    "url": "https://github.com/stremio-lightning-app/stream-server/releases/download/v0.1.8-lightning.rc2/stream-server-linux-amd64-headless",
                     "sha256": "34de1e4cef846938d6d652597ddd64c285ac24a1db52ced4332ec6b5bf32a0d5"
                 },
                 "cargo-sources.json"
