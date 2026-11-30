@@ -133,8 +133,8 @@ mod tests {
             wayland_hint_seen: true,
         };
         let json = serde_json::to_string(&pip).unwrap();
-        assert!(json.contains(""preferX11ForPip":true"));
-        assert!(json.contains(""waylandHintSeen":true"));
+        assert!(json.contains(r#""preferX11ForPip":true"#));
+        assert!(json.contains(r#""waylandHintSeen":true"#));
         let parsed: PipSettings = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed, pip);
     }
