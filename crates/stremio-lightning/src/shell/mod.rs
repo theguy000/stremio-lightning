@@ -14,6 +14,8 @@ use crate::MainWindow;
 
 pub(crate) mod auth;
 pub(crate) mod gamepad;
+pub(crate) mod pip;
+pub(crate) mod pip_linux;
 pub(crate) mod shortcuts;
 pub(crate) mod theme_apply;
 pub(crate) mod tray;
@@ -76,6 +78,7 @@ pub(crate) fn attach(window: &MainWindow, app: Arc<App>, tokio: tokio::runtime::
     ));
 
     let focused = Arc::new(AtomicBool::new(true));
+    let pip = pip::PipController::default();
     let gamepad = gamepad::spawn(window, app.clone(), focused.clone(), tokio.clone());
     let wiring = Rc::new(wiring::Wiring::new(
         window.as_weak(),
@@ -84,6 +87,7 @@ pub(crate) fn attach(window: &MainWindow, app: Arc<App>, tokio: tokio::runtime::
         server.clone(),
         tokio,
         gamepad,
+        pip.clone(),
     ));
     let shell_id = register_shell(&wiring);
     wiring::wire(window, (*wiring).clone());
@@ -144,6 +148,7 @@ pub(crate) fn attach(window: &MainWindow, app: Arc<App>, tokio: tokio::runtime::
         let bounds = winit_host::install(
             window,
             app.clone(),
+            pip.clone(),
             focused,
             move || app_focus.sync_account(),
             move || {

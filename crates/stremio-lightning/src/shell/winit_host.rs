@@ -14,6 +14,7 @@ use winit::keyboard::ModifiersState;
 use winit::window::{Icon, Window};
 
 use crate::app::App;
+use crate::shell::pip::PipController;
 use crate::{MainWindow, Section};
 
 /// Embedded 128x128 RGBA application icon shared with Linux packaging and top bar.
@@ -93,6 +94,7 @@ impl Target {
 pub(crate) fn install(
     window: &MainWindow,
     app: Arc<App>,
+    pip: PipController,
     focused_flag: Arc<AtomicBool>,
     on_focus_gain: impl Fn() + 'static,
     on_minimize: impl Fn() + 'static,
@@ -179,7 +181,13 @@ pub(crate) fn install(
                             .unwrap_or(false);
                     if minimized {
                         on_minimize();
+                    } else {
+                        pip.on_window_resized(*size, f64::from(slint_window.scale_factor()));
                     }
+                    EventResult::Propagate
+                }
+                WindowEvent::Moved(position) => {
+                    pip.on_window_moved(*position);
                     EventResult::Propagate
                 }
                 WindowEvent::CursorMoved { position, .. } => {
