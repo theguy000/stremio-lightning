@@ -154,8 +154,10 @@ jobs:
       - name: Install libmpv
         run: brew install mpv
 
+      # Single build job keeps two 33 MB Slint rustc invocations (--lib and --lib --test)
+      # from running concurrently and swapping on the 7 GB macOS runner.
       - name: Clippy
-        run: cargo clippy --workspace --all-targets
+        run: cargo clippy -j 1 --workspace --all-targets
 
       - name: Test
-        run: cargo nextest run --workspace --profile ci
+        run: cargo nextest run --build-jobs 1 --workspace --profile ci
