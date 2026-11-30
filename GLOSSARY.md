@@ -39,3 +39,11 @@ _Avoid_: Upcoming, following episode
 **Next Episode**:
 The label and control for moving to the Next Video.
 _Avoid_: Next video (as a label)
+
+**Picture-in-Picture**:
+A compact, borderless player mode that shrinks the app window onto the video and floats it over other windows while playing. Short form: PiP.
+_Avoid_: Mini player, floating window, popout player
+
+**Always on Top**:
+A window pinning state that keeps the normal app window above other windows without shrinking or hiding its frame.
+_Avoid_: Pin window, stay on top, PiP (when the full window is meant)
