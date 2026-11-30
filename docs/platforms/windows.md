@@ -27,7 +27,7 @@ The command populates `crates/stremio-lightning/` with `libmpv` (`mpv-dev`), `st
 
 Windows launches the open-source headless `stream-server` engine.
 
-- `STREMIO_LIGHTNING_STREAM_SERVER_BIN` overrides the `stream-server` binary path.
+- `STREMIO_LIGHTNING_BUNDLE_DIR` overrides the folder holding `resources/` (which contains `stream-server.exe`, `ffmpeg.exe`, and `ffprobe.exe`).
 - If `stream-server.exe` is missing, the app starts without a streaming server.
 - The app prepends its resources directory to the engine's `PATH` so the bundled `ffmpeg` and
   `ffprobe` binaries are found.

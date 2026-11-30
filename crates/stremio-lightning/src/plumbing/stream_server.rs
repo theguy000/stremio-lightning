@@ -151,14 +151,23 @@ impl<P: ProcessSpawner> Drop for Supervised<P> {
 }
 
 /// The folder holding `resources/`: `STREMIO_LIGHTNING_BUNDLE_DIR` when set, `Contents/Resources`
-/// when running inside a macOS `.app` bundle, otherwise the executable's own folder.
+/// when running inside a macOS `.app` bundle, the executable's own folder, or in debug builds
+/// `CARGO_MANIFEST_DIR` when `resources/` is not present beside the executable.
 pub(crate) fn bundle_dir() -> PathBuf {
     let env_override = std::env::var_os("STREMIO_LIGHTNING_BUNDLE_DIR").map(PathBuf::from);
     let exe = std::env::current_exe().ok();
-    resolve_bundle_dir(env_override, exe.as_deref())
+    #[cfg(debug_assertions)]
+    let dev_fallback = Some(Path::new(env!("CARGO_MANIFEST_DIR")));
+    #[cfg(not(debug_assertions))]
+    let dev_fallback: Option<&Path> = None;
+    resolve_bundle_dir(env_override, exe.as_deref(), dev_fallback)
 }
 
-fn resolve_bundle_dir(env_override: Option<PathBuf>, exe: Option<&Path>) -> PathBuf {
+fn resolve_bundle_dir(
+    env_override: Option<PathBuf>,
+    exe: Option<&Path>,
+    dev_fallback: Option<&Path>,
+) -> PathBuf {
     if let Some(dir) = env_override {
         return dir;
     }
@@ -172,6 +181,13 @@ fn resolve_bundle_dir(env_override: Option<PathBuf>, exe: Option<&Path>) -> Path
                 if resources.is_dir() {
                     return resources;
                 }
+            }
+        }
+    }
+    if !exe_dir.join("resources").is_dir() {
+        if let Some(fallback) = dev_fallback {
+            if fallback.join("resources").is_dir() {
+                return fallback.to_path_buf();
             }
         }
     }
