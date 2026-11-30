@@ -151,6 +151,7 @@ fn file_names(cards: &[mods::ModCard]) -> Vec<String> {
 #[derive(Debug, PartialEq, Eq)]
 struct SavedState {
     skip_intros: bool,
+    pause_on_lost_focus: bool,
     themes: Vec<String>,
 }
 
@@ -163,6 +164,10 @@ fn saved(data_dir: &Path) -> SavedState {
         .get("skip_intros")
         .and_then(|value| value.as_bool())
         .unwrap_or(true);
+    let pause_on_lost_focus = json
+        .get("pause_on_lost_focus")
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false);
     let themes = json
         .get("enabled_themes")
         .and_then(|value| value.as_array())
@@ -175,6 +180,7 @@ fn saved(data_dir: &Path) -> SavedState {
         .unwrap_or_default();
     SavedState {
         skip_intros,
+        pause_on_lost_focus,
         themes,
     }
 }
@@ -198,9 +204,13 @@ fn the_screen_lists_what_is_installed_and_its_actions_reach_the_disk() {
     // ---- what the two pages list -------------------------------------------------------------
     let data = load_mods(&data_dir);
     let plugins = cards_of(&data, Page::Plugins);
-    assert_eq!(file_names(&plugins), ["builtin:aniskip"]);
-    assert_eq!(names(&plugins), ["AniSkip"]);
+    assert_eq!(
+        file_names(&plugins),
+        ["builtin:aniskip", "builtin:pause-on-lost-focus"]
+    );
+    assert_eq!(names(&plugins), ["AniSkip", "Pause on losing focus"]);
     assert!(plugins[0].enabled && plugins[0].has_settings && !plugins[0].removable);
+    assert!(!plugins[1].enabled && !plugins[1].has_settings && !plugins[1].removable);
 
     let themes = cards_of(&data, Page::Themes);
     assert_eq!(names(&themes), ["Amoled Theme", "Green", "Odd", "Red"]);
@@ -231,6 +241,24 @@ fn the_screen_lists_what_is_installed_and_its_actions_reach_the_disk() {
     extras.save(&data_dir);
     assert!(saved(&data_dir).skip_intros);
     assert!(cards_of(&load_mods(&data_dir), Page::Plugins)[0].enabled);
+
+    assert!(mods::builtin::set_enabled(
+        &mut extras,
+        "builtin:pause-on-lost-focus",
+        true
+    ));
+    extras.save(&data_dir);
+    assert!(saved(&data_dir).pause_on_lost_focus);
+    assert!(cards_of(&load_mods(&data_dir), Page::Plugins)[1].enabled);
+
+    assert!(mods::builtin::set_enabled(
+        &mut extras,
+        "builtin:pause-on-lost-focus",
+        false
+    ));
+    extras.save(&data_dir);
+    assert!(!saved(&data_dir).pause_on_lost_focus);
+    assert!(!cards_of(&load_mods(&data_dir), Page::Plugins)[1].enabled);
 
     // ---- a theme's switch keeps one on at a time ------------------------------------------
     assert!(catalogue::set_theme_enabled(&mut extras, "green.theme.css", true).is_some());
@@ -275,6 +303,7 @@ fn a_choice_survives_a_restart() {
 
     let mut extras = LocalExtras::load(&data_dir);
     mods::builtin::set_enabled(&mut extras, "builtin:aniskip", false);
+    mods::builtin::set_enabled(&mut extras, "builtin:pause-on-lost-focus", true);
     catalogue::set_theme_enabled(&mut extras, "blue.theme.css", true);
     extras.save(&data_dir);
 
@@ -282,12 +311,14 @@ fn a_choice_survives_a_restart() {
         saved(&data_dir),
         SavedState {
             skip_intros: false,
+            pause_on_lost_focus: true,
             themes: vec!["blue.theme.css".to_owned()],
         }
     );
 
     let again = load_mods(&data_dir);
     assert!(!cards_of(&again, Page::Plugins)[0].enabled);
+    assert!(cards_of(&again, Page::Plugins)[1].enabled);
     assert!(
         find_card(&cards_of(&again, Page::Themes), "blue.theme.css")
             .unwrap()
@@ -318,9 +349,13 @@ fn the_settings_page_saves_builtin_settings_only_on_save() {
             .iter()
             .map(|p| p.filename.as_str())
             .collect::<Vec<_>>(),
-        ["builtin:aniskip"]
+        ["builtin:aniskip", "builtin:pause-on-lost-focus"]
     );
     assert_eq!((listed[0].name.as_str(), listed[0].fields), ("AniSkip", 3));
+    assert_eq!(
+        (listed[1].name.as_str(), listed[1].fields),
+        ("Pause on losing focus", 0)
+    );
 
     let mut edits = mods::settings::edits("builtin:aniskip", &extras);
     assert_eq!(
@@ -399,18 +434,40 @@ fn the_window_opens_every_page_and_removes_a_theme_in_two_presses() {
     );
     outcomes = step(
         outcomes,
-        "the Plugins page lists built-in AniSkip",
+        "the Plugins page lists built-in AniSkip and Pause on losing focus",
         wait(window, Duration::from_secs(10), |window| {
             let plugins = window.global::<ModsUi>().get_data().plugins;
-            let ids: Vec<String> = (0..plugins.row_count())
+            let cards: Vec<_> = (0..plugins.row_count())
                 .filter_map(|row| plugins.row_data(row))
-                .map(|card| card.filename.to_string())
                 .collect();
-            if ids == ["builtin:aniskip"] {
+            let ids: Vec<String> = cards.iter().map(|card| card.filename.to_string()).collect();
+            if ids == ["builtin:aniskip", "builtin:pause-on-lost-focus"]
+                && !cards[1].enabled
+                && !cards[1].has_settings
+            {
                 Ok(ids.join(", "))
             } else {
                 Err(format!("the page lists {ids:?}"))
             }
+        }),
+    );
+    outcomes = step(
+        outcomes,
+        "toggling Pause on losing focus enables it and saves to disk",
+        click(window, "Enable builtin:pause-on-lost-focus").and_then(|_| {
+            wait(window, Duration::from_secs(10), |window| {
+                let enabled = window
+                    .global::<ModsUi>()
+                    .get_data()
+                    .plugins
+                    .row_data(1)
+                    .is_some_and(|card| card.enabled);
+                if enabled && saved(&data_dir).pause_on_lost_focus {
+                    Ok("enabled and saved".to_owned())
+                } else {
+                    Err(format!("enabled={enabled}"))
+                }
+            })
         }),
     );
     outcomes = step(

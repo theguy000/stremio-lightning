@@ -218,8 +218,9 @@ mod tests {
                 .iter()
                 .map(|p| p.filename.as_str())
                 .collect::<Vec<_>>(),
-            ["builtin:aniskip"]
+            ["builtin:aniskip", "builtin:pause-on-lost-focus"]
         );
-        assert_eq!(d.about.counts[0].value, "1");
+        assert_eq!(d.about.counts[0].value, "2");
+        assert_eq!(d.about.counts[1].value, "1");
     }
 }

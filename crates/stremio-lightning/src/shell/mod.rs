@@ -138,6 +138,8 @@ pub(crate) fn attach(window: &MainWindow, app: Arc<App>, tokio: tokio::runtime::
 
     {
         let app_focus = app.clone();
+        let video_focus = video.clone();
+        let win_focus = window.as_weak();
         let app_min = app.clone();
         let video_min = video.clone();
         let win_min = window.as_weak();
@@ -145,7 +147,17 @@ pub(crate) fn attach(window: &MainWindow, app: Arc<App>, tokio: tokio::runtime::
             window,
             app.clone(),
             focused,
-            move || app_focus.sync_account(),
+            move |focused| {
+                if focused {
+                    app_focus.sync_account();
+                } else if should_pause_on_focus_change(
+                    focused,
+                    win_focus.upgrade().is_some_and(|w| w.get_playing()),
+                    app_focus.local_extras().pause_on_lost_focus,
+                ) {
+                    let _ = video_focus.set_paused(true);
+                }
+            },
             move || {
                 if win_min.upgrade().is_some_and(|w| w.get_playing())
                     && app_min.settings().view().pause_on_minimize
@@ -178,4 +190,29 @@ pub(crate) fn attach(window: &MainWindow, app: Arc<App>, tokio: tokio::runtime::
     tray::install(window, app.clone(), video.clone());
     wiring.report_server_state(server.start());
     wiring.init_mods();
+}
+
+pub(crate) fn should_pause_on_focus_change(
+    focused: bool,
+    playing: bool,
+    pause_on_lost_focus: bool,
+) -> bool {
+    !focused && playing && pause_on_lost_focus
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn focus_change_pauses_only_when_unfocused_playing_and_enabled() {
+        assert!(should_pause_on_focus_change(false, true, true));
+        assert!(!should_pause_on_focus_change(false, true, false));
+        assert!(!should_pause_on_focus_change(false, false, true));
+        assert!(!should_pause_on_focus_change(false, false, false));
+        assert!(!should_pause_on_focus_change(true, true, true));
+        assert!(!should_pause_on_focus_change(true, true, false));
+        assert!(!should_pause_on_focus_change(true, false, true));
+        assert!(!should_pause_on_focus_change(true, false, false));
+    }
 }
