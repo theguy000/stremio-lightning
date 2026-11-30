@@ -49,6 +49,7 @@ jobs:
             clang \
             curl \
             desktop-file-utils \
+            file \
             gh \
             git \
             libegl-dev \
@@ -166,7 +167,9 @@ jobs:
             ca-certificates \
             clang \
             curl \
+            debugedit \
             desktop-file-utils \
+            elfutils \
             flatpak \
             flatpak-builder \
             git \
