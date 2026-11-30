@@ -84,15 +84,46 @@ fn resolves_macos_app_bundle_resources_dir() {
     std::fs::create_dir_all(&resources_dir).unwrap();
 
     let exe = macos_dir.join("stremio-lightning");
-    assert_eq!(resolve_bundle_dir(None, Some(&exe)), resources_dir);
+    assert_eq!(resolve_bundle_dir(None, Some(&exe), None), resources_dir);
     assert_eq!(
-        resolve_bundle_dir(Some(PathBuf::from("/custom")), Some(&exe)),
+        resolve_bundle_dir(Some(PathBuf::from("/custom")), Some(&exe), None),
         PathBuf::from("/custom")
     );
     assert_eq!(
-        resolve_bundle_dir(None, Some(Path::new("/usr/bin/stremio-lightning"))),
+        resolve_bundle_dir(None, Some(Path::new("/usr/bin/stremio-lightning")), None),
         PathBuf::from("/usr/bin")
     );
 
     let _ = std::fs::remove_dir_all(&app);
+}
+
+#[test]
+fn dev_fallback_used_only_when_exe_dir_lacks_resources() {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root = std::env::temp_dir().join(format!(
+        "stremio-lightning-dev-bundle-test-{}-{nanos}",
+        std::process::id()
+    ));
+    let exe_dir = root.join("target/debug");
+    let manifest_dir = root.join("crates/stremio-lightning");
+    std::fs::create_dir_all(&exe_dir).unwrap();
+    std::fs::create_dir_all(manifest_dir.join("resources")).unwrap();
+
+    let exe = exe_dir.join("stremio-lightning");
+    assert_eq!(
+        resolve_bundle_dir(None, Some(&exe), Some(&manifest_dir)),
+        manifest_dir
+    );
+    assert_eq!(resolve_bundle_dir(None, Some(&exe), None), exe_dir);
+
+    std::fs::create_dir_all(exe_dir.join("resources")).unwrap();
+    assert_eq!(
+        resolve_bundle_dir(None, Some(&exe), Some(&manifest_dir)),
+        exe_dir
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
 }
