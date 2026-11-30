@@ -94,7 +94,7 @@ pub(crate) fn install(
     window: &MainWindow,
     app: Arc<App>,
     focused_flag: Arc<AtomicBool>,
-    on_focus_change: impl Fn(bool) + 'static,
+    on_focus_change: impl Fn(bool, bool) + 'static,
     on_minimize: impl Fn() + 'static,
 ) -> ScrollBounds {
     let bounds: ScrollBounds = Rc::new(RefCell::new([None; 6]));
@@ -140,9 +140,7 @@ pub(crate) fn install(
                     if !*focused {
                         modifiers.set(ModifiersState::empty());
                     }
-                    if *focused != was_focused.get() {
-                        on_focus_change(*focused);
-                    }
+                    on_focus_change(*focused, was_focused.get());
                     was_focused.set(*focused);
                     EventResult::Propagate
                 }

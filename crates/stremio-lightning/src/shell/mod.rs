@@ -147,16 +147,17 @@ pub(crate) fn attach(window: &MainWindow, app: Arc<App>, tokio: tokio::runtime::
             window,
             app.clone(),
             focused,
-            move |focused| {
-                if focused {
-                    app_focus.sync_account();
-                } else if should_pause_on_focus_change(
-                    focused,
-                    win_focus.upgrade().is_some_and(|w| w.get_playing()),
-                    app_focus.local_extras().pause_on_lost_focus,
-                ) {
+            move |focused, was_focused| match focus_action(
+                focused,
+                was_focused,
+                win_focus.upgrade().is_some_and(|w| w.get_playing()),
+                app_focus.local_extras().pause_on_lost_focus,
+            ) {
+                FocusAction::SyncAccount => app_focus.sync_account(),
+                FocusAction::PausePlayback => {
                     let _ = video_focus.set_paused(true);
                 }
+                FocusAction::None => {}
             },
             move || {
                 if win_min.upgrade().is_some_and(|w| w.get_playing())
@@ -192,12 +193,24 @@ pub(crate) fn attach(window: &MainWindow, app: Arc<App>, tokio: tokio::runtime::
     wiring.init_mods();
 }
 
-pub(crate) fn should_pause_on_focus_change(
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FocusAction {
+    None,
+    SyncAccount,
+    PausePlayback,
+}
+
+fn focus_action(
     focused: bool,
+    was_focused: bool,
     playing: bool,
     pause_on_lost_focus: bool,
-) -> bool {
-    !focused && playing && pause_on_lost_focus
+) -> FocusAction {
+    match (was_focused, focused) {
+        (false, true) => FocusAction::SyncAccount,
+        (true, false) if playing && pause_on_lost_focus => FocusAction::PausePlayback,
+        _ => FocusAction::None,
+    }
 }
 
 #[cfg(test)]
@@ -205,14 +218,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn focus_change_pauses_only_when_unfocused_playing_and_enabled() {
-        assert!(should_pause_on_focus_change(false, true, true));
-        assert!(!should_pause_on_focus_change(false, true, false));
-        assert!(!should_pause_on_focus_change(false, false, true));
-        assert!(!should_pause_on_focus_change(false, false, false));
-        assert!(!should_pause_on_focus_change(true, true, true));
-        assert!(!should_pause_on_focus_change(true, true, false));
-        assert!(!should_pause_on_focus_change(true, false, true));
-        assert!(!should_pause_on_focus_change(true, false, false));
+    fn focus_action_covers_all_focus_transition_and_playback_combinations() {
+        let cases = [
+            (false, false, false, false, FocusAction::None),
+            (false, false, false, true, FocusAction::None),
+            (false, false, true, false, FocusAction::None),
+            (false, false, true, true, FocusAction::None),
+            (false, true, false, false, FocusAction::None),
+            (false, true, false, true, FocusAction::None),
+            (false, true, true, false, FocusAction::None),
+            (false, true, true, true, FocusAction::PausePlayback),
+            (true, false, false, false, FocusAction::SyncAccount),
+            (true, false, false, true, FocusAction::SyncAccount),
+            (true, false, true, false, FocusAction::SyncAccount),
+            (true, false, true, true, FocusAction::SyncAccount),
+            (true, true, false, false, FocusAction::None),
+            (true, true, false, true, FocusAction::None),
+            (true, true, true, false, FocusAction::None),
+            (true, true, true, true, FocusAction::None),
+        ];
+        for (focused, was_focused, playing, enabled, expected) in cases {
+            assert_eq!(
+                focus_action(focused, was_focused, playing, enabled),
+                expected
+            );
+        }
     }
 }

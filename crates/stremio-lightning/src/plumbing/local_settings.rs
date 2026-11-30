@@ -156,7 +156,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn wrap_streams_survives_restart_and_legacy_filename_migrates() {
+    fn local_flags_survive_restart_and_legacy_filename_migrates() {
         let dir =
             std::env::temp_dir().join(format!("stremio-local-settings-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
