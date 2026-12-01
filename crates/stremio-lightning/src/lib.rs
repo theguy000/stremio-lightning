@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 pub use plumbing::env::AppEnv;
 
-slint::include_modules!();
+pub use stremio_ui::*;
 
 pub mod app;
 pub mod plumbing;

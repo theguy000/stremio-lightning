@@ -18,6 +18,7 @@ concurrency:
 
 permissions:
   contents: read
+  packages: read
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -26,72 +27,31 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
-  linux-image:
-    name: Linux CI image
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+  linux-check:
+    name: Linux (fmt, clippy)
+    runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: read
-      packages: write
-    outputs:
-      image: ${{ steps.resolve.outputs.image }}
-    steps:
-      - uses: useblacksmith/checkout@v1
-
-      - name: Resolve or build Linux CI image
-        id: resolve
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          IS_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
-        run: |
-          set -euo pipefail
-          REPO_LOWER=$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')
-          HASH=$(sha256sum .github/docker/ci-linux.Dockerfile | cut -c1-12)
-          TAG_IMAGE="ghcr.io/${REPO_LOWER}/ci-linux:${HASH}"
-          LATEST_IMAGE="ghcr.io/${REPO_LOWER}/ci-linux:latest"
-
-          echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
-
-          if docker manifest inspect "${TAG_IMAGE}" >/dev/null 2>&1; then
-            echo "Using cached image ${TAG_IMAGE}"
-            echo "image=${TAG_IMAGE}" >> "${GITHUB_OUTPUT}"
-            exit 0
-          fi
-
-          if [ "${IS_FORK}" = "true" ]; then
-            echo "Fork PR without GHCR push access; falling back to ${LATEST_IMAGE}"
-            echo "image=${LATEST_IMAGE}" >> "${GITHUB_OUTPUT}"
-            exit 0
-          fi
-
-          echo "Building ${TAG_IMAGE} (one-time per Dockerfile change)..."
-          docker build -f .github/docker/ci-linux.Dockerfile -t "${TAG_IMAGE}" -t "${LATEST_IMAGE}" .github/docker
-          docker push "${TAG_IMAGE}"
-          if [ "${GITHUB_REF}" = "refs/heads/master" ] || ! docker manifest inspect "${LATEST_IMAGE}" >/dev/null 2>&1; then
-            docker push "${LATEST_IMAGE}"
-          fi
-          echo "image=${TAG_IMAGE}" >> "${GITHUB_OUTPUT}"
-
-  linux:
-    name: Linux (fmt, clippy, test)
-    needs: linux-image
-    runs-on: blacksmith-4vcpu-ubuntu-2604
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      packages: read
     container:
-      image: ${{ needs.linux-image.outputs.image }}
+      image: ghcr.io/stremio-lightning-app/stremio-lightning/ci-linux:latest
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
-
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pin Slint UI timestamps for cache reuse
+        run: |
+          STAMP=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d%H%M.%S -- crates/stremio-ui crates/stremio-lightning/ui)
+          if [ -n "$STAMP" ]; then
+            find crates/stremio-ui crates/stremio-lightning/ui -exec env TZ=UTC touch -t "$STAMP" {} +
+          fi
 
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
+          cache-workspace-crates: true
           cache-on-failure: true
 
       - name: Check formatting
@@ -100,21 +60,112 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets
 
+  linux-test:
+    name: Linux (test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: ghcr.io/stremio-lightning-app/stremio-lightning/ci-linux:latest
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pin Slint UI timestamps for cache reuse
+        run: |
+          STAMP=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d%H%M.%S -- crates/stremio-ui crates/stremio-lightning/ui)
+          if [ -n "$STAMP" ]; then
+            find crates/stremio-ui crates/stremio-lightning/ui -exec env TZ=UTC touch -t "$STAMP" {} +
+          fi
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          cache-workspace-crates: true
+          cache-on-failure: true
+
       - name: Test
         run: cargo nextest run --workspace --profile ci
 
-  windows:
-    name: Windows (clippy, test)
-    runs-on: blacksmith-4vcpu-windows-2025
-    timeout-minutes: 15
-
+  windows-check:
+    name: Windows (clippy)
+    runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pin Slint UI timestamps for cache reuse
+        shell: pwsh
+        run: |
+          $unix = git log -1 --format=%ct -- crates/stremio-ui crates/stremio-lightning/ui
+          if ($unix) {
+            $dt = [DateTimeOffset]::FromUnixTimeSeconds([int64]$unix).UtcDateTime
+            Get-ChildItem -Recurse -Path crates/stremio-ui, crates/stremio-lightning/ui | ForEach-Object { $_.LastWriteTimeUtc = $dt }
+          }
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+          targets: x86_64-pc-windows-msvc
+
+      - name: Use lld-link when available
+        shell: pwsh
+        run: |
+          if (Get-Command lld-link -ErrorAction SilentlyContinue) {
+            "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=lld-link" | Out-File -FilePath $env:GITHUB_ENV -Append
+          }
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          cache-workspace-crates: true
+          cache-on-failure: true
+
+      - name: Cache Windows shell dependencies
+        id: windows-shell-deps-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            crates/stremio-lightning/resources
+            crates/stremio-lightning/mpv-dev
+          key: windows-shell-deps-${{ hashFiles('scripts/download-windows-shell-deps.sh') }}
+
+      - name: Download Windows shell dependencies
+        if: steps.windows-shell-deps-cache.outputs.cache-hit != 'true'
+        run: cargo xtask setup-windows
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets
+
+  windows-test:
+    name: Windows (test)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pin Slint UI timestamps for cache reuse
+        shell: pwsh
+        run: |
+          $unix = git log -1 --format=%ct -- crates/stremio-ui crates/stremio-lightning/ui
+          if ($unix) {
+            $dt = [DateTimeOffset]::FromUnixTimeSeconds([int64]$unix).UtcDateTime
+            Get-ChildItem -Recurse -Path crates/stremio-ui, crates/stremio-lightning/ui | ForEach-Object { $_.LastWriteTimeUtc = $dt }
+          }
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
           targets: x86_64-pc-windows-msvc
 
       - name: Install cargo-nextest
@@ -130,6 +181,7 @@ jobs:
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
+          cache-workspace-crates: true
           cache-on-failure: true
 
       - name: Cache Windows shell dependencies
@@ -151,35 +203,38 @@ jobs:
         shell: pwsh
         run: Add-Content -Path $env:GITHUB_PATH -Value "$env:GITHUB_WORKSPACE\crates\stremio-lightning\resources"
 
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets
-
       - name: Test
         run: cargo nextest run --workspace --profile ci
 
-  macos:
-    name: macOS (clippy, test)
-    runs-on: blacksmith-6vcpu-macos-15
-    timeout-minutes: 15
+  macos-check:
+    name: macOS (clippy)
+    runs-on: macos-15
+    timeout-minutes: 20
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
       HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
-
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pin Slint UI timestamps for cache reuse
+        run: |
+          STAMP=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d%H%M.%S -- crates/stremio-ui crates/stremio-lightning/ui)
+          if [ -n "$STAMP" ]; then
+            find crates/stremio-ui crates/stremio-lightning/ui -exec env TZ=UTC touch -t "$STAMP" {} +
+          fi
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
 
-      - name: Install cargo-nextest
-        uses: taiki-e/install-action@nextest
-
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
+          cache-workspace-crates: true
           cache-on-failure: true
 
       - name: Cache Homebrew downloads
@@ -189,12 +244,53 @@ jobs:
           key: ${{ runner.os }}-homebrew-mpv-v1
           restore-keys: ${{ runner.os }}-homebrew-
 
-      # build.rs links libmpv from Homebrew's mpv prefix.
       - name: Install libmpv
         run: brew install mpv
 
       - name: Clippy
         run: cargo clippy --workspace --all-targets
+
+  macos-test:
+    name: macOS (test)
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pin Slint UI timestamps for cache reuse
+        run: |
+          STAMP=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d%H%M.%S -- crates/stremio-ui crates/stremio-lightning/ui)
+          if [ -n "$STAMP" ]; then
+            find crates/stremio-ui crates/stremio-lightning/ui -exec env TZ=UTC touch -t "$STAMP" {} +
+          fi
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@nextest
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          cache-workspace-crates: true
+          cache-on-failure: true
+
+      - name: Cache Homebrew downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/Homebrew
+          key: ${{ runner.os }}-homebrew-mpv-v1
+          restore-keys: ${{ runner.os }}-homebrew-
+
+      - name: Install libmpv
+        run: brew install mpv
 
       - name: Test
         run: cargo nextest run --workspace --profile ci
