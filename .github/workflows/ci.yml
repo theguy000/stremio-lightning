@@ -43,7 +43,7 @@ jobs:
 
       - name: Pin Slint UI timestamps for cache reuse
         run: |
-          STAMP=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d%H%M.%S -- crates/stremio-ui crates/stremio-lightning/ui)
+          STAMP=$(TZ=UTC git -c safe.directory="$GITHUB_WORKSPACE" log -1 --format=%cd --date=format-local:%Y%m%d%H%M.%S -- crates/stremio-ui crates/stremio-lightning/ui)
           if [ -n "$STAMP" ]; then
             find crates/stremio-ui crates/stremio-lightning/ui -exec env TZ=UTC touch -t "$STAMP" {} +
           fi
@@ -76,7 +76,7 @@ jobs:
 
       - name: Pin Slint UI timestamps for cache reuse
         run: |
-          STAMP=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d%H%M.%S -- crates/stremio-ui crates/stremio-lightning/ui)
+          STAMP=$(TZ=UTC git -c safe.directory="$GITHUB_WORKSPACE" log -1 --format=%cd --date=format-local:%Y%m%d%H%M.%S -- crates/stremio-ui crates/stremio-lightning/ui)
           if [ -n "$STAMP" ]; then
             find crates/stremio-ui crates/stremio-lightning/ui -exec env TZ=UTC touch -t "$STAMP" {} +
           fi
