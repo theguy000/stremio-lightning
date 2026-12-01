@@ -218,8 +218,6 @@ impl PipController {
             w.set_decorations(true);
             w.set_min_inner_size(Some(LogicalSize::new(NORMAL_MIN_WIDTH, NORMAL_MIN_HEIGHT)));
 
-            let fallback = LogicalSize::new(1328.0, 717.0);
-            let _ = w.request_inner_size(restore.saved_size.unwrap_or(fallback));
             if !restore.was_fullscreen && !restore.was_maximized {
                 if !pip_linux::is_wayland_window(w) {
                     if let Some(pos) = restore.saved_pos {
@@ -230,6 +228,16 @@ impl PipController {
                 w.set_maximized(true);
             }
         });
+
+        let target = restore
+            .saved_size
+            .unwrap_or_else(|| LogicalSize::new(1328.0, 717.0));
+        // Use Slint's `set_size` so `WinitWindowAdapter::pending_requested_size` is updated
+        // before `update_window_properties` clamps the window to the restored `min-width/height`.
+        window.window().set_size(slint::LogicalSize::new(
+            target.width as f32,
+            target.height as f32,
+        ));
 
         if restore.was_fullscreen {
             window.window().set_fullscreen(true);
