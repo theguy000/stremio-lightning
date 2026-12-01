@@ -147,6 +147,22 @@ fn handle_command(window: &MainWindow, state: &RefCell<TrayState>, cmd: TrayComm
     }
 }
 
+pub(crate) fn focus_window(window: &MainWindow) {
+    let _ = window.show();
+    let _ = window.window().with_winit_window(|w: &Window| {
+        w.set_minimized(false);
+        w.focus_window();
+    });
+    let state = ACTIVE_TRAY.with(|slot| slot.borrow().clone());
+    if let Some(st) = state {
+        let mut st = st.borrow_mut();
+        st.visible = true;
+        if let Some(h) = st.handle.as_ref() {
+            h.set_window_visible(true);
+        }
+    }
+}
+
 fn show_window(window: &MainWindow, state: &RefCell<TrayState>) {
     let _ = window.show();
     let _ = window.window().with_winit_window(|w: &Window| {
