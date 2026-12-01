@@ -218,8 +218,24 @@ mod tests {
                 .iter()
                 .map(|p| p.filename.as_str())
                 .collect::<Vec<_>>(),
-            ["builtin:aniskip"]
+            ["builtin:aniskip", "builtin:pause-on-lost-focus"]
         );
-        assert_eq!(d.about.counts[0].value, "1");
+        assert_eq!(d.about.counts[0].value, "2");
+        assert_eq!(d.about.counts[1].value, "1");
+        assert_eq!(d.about.enabled[0].value, "builtin:aniskip");
+
+        let mut enabled_extras = extras;
+        assert!(builtin::set_enabled(
+            &mut enabled_extras,
+            "builtin:pause-on-lost-focus",
+            true
+        ));
+        let enabled_data = data(Path::new("/themes"), &enabled_extras, Ok(&[]));
+        assert_eq!(enabled_data.about.counts[0].value, "2");
+        assert_eq!(enabled_data.about.counts[1].value, "2");
+        assert_eq!(
+            enabled_data.about.enabled[0].value,
+            "builtin:aniskip, builtin:pause-on-lost-focus"
+        );
     }
 }

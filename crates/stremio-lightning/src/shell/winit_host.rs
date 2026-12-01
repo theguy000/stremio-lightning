@@ -96,7 +96,7 @@ pub(crate) fn install(
     app: Arc<App>,
     pip: PipController,
     focused_flag: Arc<AtomicBool>,
-    on_focus_gain: impl Fn() + 'static,
+    on_focus_change: impl Fn(bool, bool) + 'static,
     on_minimize: impl Fn() + 'static,
 ) -> ScrollBounds {
     let bounds: ScrollBounds = Rc::new(RefCell::new([None; 6]));
@@ -142,9 +142,8 @@ pub(crate) fn install(
                     if !*focused {
                         modifiers.set(ModifiersState::empty());
                         pip.end_drag();
-                    } else if !was_focused.get() {
-                        on_focus_gain();
                     }
+                    on_focus_change(*focused, was_focused.get());
                     was_focused.set(*focused);
                     EventResult::Propagate
                 }

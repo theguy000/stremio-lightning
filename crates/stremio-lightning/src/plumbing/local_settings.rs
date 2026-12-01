@@ -81,6 +81,8 @@ pub struct LocalExtras {
     #[serde(default = "yes")]
     pub skip_intros: bool,
     #[serde(default)]
+    pub pause_on_lost_focus: bool,
+    #[serde(default)]
     pub enabled_themes: Vec<String>,
     #[serde(default)]
     pub builtin_settings: HashMap<String, HashMap<String, Value>>,
@@ -106,6 +108,7 @@ impl Default for LocalExtras {
             overrides: HashMap::new(),
             wrap_streams: false,
             skip_intros: true,
+            pause_on_lost_focus: false,
             enabled_themes: Vec::new(),
             builtin_settings: HashMap::new(),
             mpv_config_path: None,
@@ -157,21 +160,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn wrap_streams_survives_restart_and_legacy_filename_migrates() {
+    fn local_flags_survive_restart_and_legacy_filename_migrates() {
         let dir =
             std::env::temp_dir().join(format!("stremio-local-settings-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
 
         let mut extras = LocalExtras::default();
         assert!(!extras.wrap_streams);
+        assert!(!extras.pause_on_lost_focus);
         extras.wrap_streams = true;
+        extras.pause_on_lost_focus = true;
         extras.save(&dir);
-        assert!(LocalExtras::load(&dir).wrap_streams);
+        let reloaded = LocalExtras::load(&dir);
+        assert!(reloaded.wrap_streams);
+        assert!(reloaded.pause_on_lost_focus);
 
         let legacy = dir.join("legacy");
         std::fs::create_dir_all(&legacy).unwrap();
         std::fs::write(legacy.join("native_settings.json"), r#"{"overrides":{}}"#).unwrap();
-        assert!(!LocalExtras::load(&legacy).wrap_streams);
+        let legacy_loaded = LocalExtras::load(&legacy);
+        assert!(!legacy_loaded.wrap_streams);
+        assert!(!legacy_loaded.pause_on_lost_focus);
         assert!(legacy.join("settings.json").exists());
 
         let _ = std::fs::remove_dir_all(&dir);
