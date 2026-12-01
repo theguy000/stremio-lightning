@@ -60,7 +60,7 @@ fn dispatch_one(window: &MainWindow, wiring: &Wiring, target: DeepLink) {
             window.set_section(Section::Search);
             window.global::<SearchUi>().set_query(query.clone().into());
             wiring.app.search().set_input(query.clone());
-            search::load(wiring.app.runtime(), &query);
+            let _ = search::submit(wiring.app.runtime(), &query);
         }
         DeepLink::Magnet {
             info_hash,
@@ -71,12 +71,14 @@ fn dispatch_one(window: &MainWindow, wiring: &Wiring, target: DeepLink) {
         }
         DeepLink::TorrentFile(path) => match deep_link::parse_torrent_file(&path) {
             Ok(meta) => open_torrent(wiring, meta.info_hash, meta.announce, meta.title),
-            Err(err) => wiring.app.logs().record(
-                logs::Source::App,
-                "DeepLink",
-                logs::Level::Warn,
-                &format!("failed to open torrent file {}: {err}", path.display()),
-            ),
+            Err(err) => {
+                wiring.app.logs().record(
+                    logs::Source::App,
+                    "DeepLink",
+                    logs::Level::Warn,
+                    &format!("failed to open torrent file {}: {err}", path.display()),
+                );
+            }
         },
         DeepLink::LocalMedia(path) => open_local_media(wiring, &path),
     }

@@ -59,7 +59,9 @@ mod imp {
                 event: &NSAppleEventDescriptor,
                 _reply: &NSAppleEventDescriptor,
             ) {
-                if let Some(desc) = event.paramDescriptorForKeyword(KEY_DIRECT_OBJECT) {
+                let desc: Option<Retained<NSAppleEventDescriptor>> =
+                    unsafe { msg_send![event, paramDescriptorForKeyword: KEY_DIRECT_OBJECT] };
+                if let Some(desc) = desc {
                     if let Some(url) = desc.stringValue() {
                         let s = url.to_string();
                         if !s.is_empty() {
@@ -75,7 +77,9 @@ mod imp {
                 event: &NSAppleEventDescriptor,
                 _reply: &NSAppleEventDescriptor,
             ) {
-                let Some(list) = event.paramDescriptorForKeyword(KEY_DIRECT_OBJECT) else {
+                let list: Option<Retained<NSAppleEventDescriptor>> =
+                    unsafe { msg_send![event, paramDescriptorForKeyword: KEY_DIRECT_OBJECT] };
+                let Some(list) = list else {
                     return;
                 };
                 let count = list.numberOfItems();
@@ -84,7 +88,9 @@ mod imp {
                     let Some(item) = list.descriptorAtIndex(idx) else {
                         continue;
                     };
-                    let coerced = item.coerceToDescriptorType(TYPE_FILE_URL).unwrap_or(item);
+                    let coerced: Option<Retained<NSAppleEventDescriptor>> =
+                        unsafe { msg_send![&*item, coerceToDescriptorType: TYPE_FILE_URL] };
+                    let coerced = coerced.unwrap_or(item);
                     if let Some(raw) = coerced.stringValue() {
                         if let Some(url) = NSURL::URLWithString(&raw) {
                             if let Some(path) = url.path() {
@@ -114,18 +120,20 @@ mod imp {
             let handler = AppleEventHandler::new();
             let manager = NSAppleEventManager::sharedAppleEventManager();
             unsafe {
-                manager.setEventHandler_andSelector_forEventClass_andEventID(
-                    &handler,
-                    sel!(handleGetURL:withReplyEvent:),
-                    K_INTERNET_EVENT_CLASS,
-                    K_AE_GET_URL,
-                );
-                manager.setEventHandler_andSelector_forEventClass_andEventID(
-                    &handler,
-                    sel!(handleOpenDocuments:withReplyEvent:),
-                    K_CORE_EVENT_CLASS,
-                    K_AE_OPEN_DOCUMENTS,
-                );
+                let _: () = msg_send![
+                    &*manager,
+                    setEventHandler: &*handler,
+                    andSelector: sel!(handleGetURL:withReplyEvent:),
+                    forEventClass: K_INTERNET_EVENT_CLASS,
+                    andEventID: K_AE_GET_URL,
+                ];
+                let _: () = msg_send![
+                    &*manager,
+                    setEventHandler: &*handler,
+                    andSelector: sel!(handleOpenDocuments:withReplyEvent:),
+                    forEventClass: K_CORE_EVENT_CLASS,
+                    andEventID: K_AE_OPEN_DOCUMENTS,
+                ];
             }
             Retained::into_raw(handler) as usize
         });
