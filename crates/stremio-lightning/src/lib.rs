@@ -40,12 +40,51 @@ pub struct Booted {
     pub tokio: tokio::runtime::Runtime,
     pub logs: Arc<plumbing::logs::Logs>,
     pub app: Arc<app::App>,
+    shell_id: u64,
+}
+
+impl Booted {
+    pub fn open_targets(&self, targets: &[String]) {
+        shell::dispatch_deep_links(self.shell_id, &self.window, targets);
+    }
 }
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
+    use slint::ComponentHandle;
+
     let data_dir = app_data_dir().ok_or("no data directory")?;
+    let cli_targets = plumbing::deep_link::collect_cli_targets(std::env::args());
+    let guard = match plumbing::single_instance::SingleInstance::acquire(&data_dir, &cli_targets) {
+        Ok(plumbing::single_instance::SingleInstance::Primary(guard)) => Some(guard),
+        Ok(plumbing::single_instance::SingleInstance::Secondary) => return Ok(()),
+        Err(err) => {
+            eprintln!("[single-instance] {err}");
+            None
+        }
+    };
+    plumbing::macos_open::install();
+
     let booted = boot(data_dir)?;
+    let shell_id = booted.shell_id;
+    let weak = booted.window.as_weak();
+    let forward = move |targets: Vec<String>| {
+        let _ = weak.upgrade_in_event_loop(move |window| {
+            shell::dispatch_deep_links(shell_id, &window, &targets);
+        });
+    };
+    if let Some(ref g) = guard {
+        g.set_handler(forward.clone());
+    }
+    plumbing::macos_open::set_handler(forward);
+
     booted.window.show()?;
+    if !cli_targets.is_empty() {
+        let weak_init = booted.window.as_weak();
+        let _ = weak_init.upgrade_in_event_loop(move |window| {
+            shell::dispatch_deep_links(shell_id, &window, &cli_targets);
+        });
+    }
+    let _guard = guard;
     slint::run_event_loop_until_quit()?;
     Ok(())
 }
@@ -57,7 +96,7 @@ pub fn boot(data_dir: std::path::PathBuf) -> Result<Booted, Box<dyn std::error::
         .build()?;
     let app = app::App::start(data_dir, tokio.handle())?;
     let window = MainWindow::new()?;
-    shell::attach(&window, app.clone(), tokio.handle().clone());
+    let shell_id = shell::attach(&window, app.clone(), tokio.handle().clone());
     app.load_initial();
 
     Ok(Booted {
@@ -66,5 +105,6 @@ pub fn boot(data_dir: std::path::PathBuf) -> Result<Booted, Box<dyn std::error::
         tokio,
         logs: app.logs().clone(),
         app,
+        shell_id,
     })
 }
