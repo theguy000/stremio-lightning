@@ -60,7 +60,7 @@ fn dispatch_one(window: &MainWindow, wiring: &Wiring, target: DeepLink) {
             window.set_section(Section::Search);
             window.global::<SearchUi>().set_query(query.clone().into());
             wiring.app.search().set_input(query.clone());
-            let _ = search::submit(wiring.app.runtime(), &query);
+            let _ = search::actions::submit(wiring.app.runtime(), &query);
         }
         DeepLink::Magnet {
             info_hash,
