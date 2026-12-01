@@ -2,8 +2,14 @@ name: CI
 
 on:
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   push:
     branches: [master]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   workflow_dispatch:
 
 concurrency:
@@ -20,45 +26,68 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
-  linux:
-    name: Linux (fmt, clippy, test)
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+  linux-image:
+    name: Linux CI image
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 15
-    container:
-      # Same base image as the release workflow.
-      image: ubuntu:questing
-
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.resolve.outputs.image }}
     steps:
-      - name: Install system dependencies
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends \
-            build-essential \
-            ca-certificates \
-            clang \
-            curl \
-            git \
-            libegl-dev \
-            libfontconfig-dev \
-            libgl-dev \
-            libmpv-dev \
-            librsvg2-dev \
-            libudev-dev \
-            libwayland-dev \
-            libx11-dev \
-            libxkbcommon-dev \
-            mold \
-            pkg-config
-
       - uses: useblacksmith/checkout@v1
 
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+      - name: Resolve or build Linux CI image
+        id: resolve
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IS_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          set -euo pipefail
+          REPO_LOWER=$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')
+          HASH=$(sha256sum .github/docker/ci-linux.Dockerfile | cut -c1-12)
+          TAG_IMAGE="ghcr.io/${REPO_LOWER}/ci-linux:${HASH}"
+          LATEST_IMAGE="ghcr.io/${REPO_LOWER}/ci-linux:latest"
 
-      - name: Install cargo-nextest
-        uses: taiki-e/install-action@nextest
+          echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+
+          if docker manifest inspect "${TAG_IMAGE}" >/dev/null 2>&1; then
+            echo "Using cached image ${TAG_IMAGE}"
+            echo "image=${TAG_IMAGE}" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          if [ "${IS_FORK}" = "true" ]; then
+            echo "Fork PR without GHCR push access; falling back to ${LATEST_IMAGE}"
+            echo "image=${LATEST_IMAGE}" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          echo "Building ${TAG_IMAGE} (one-time per Dockerfile change)..."
+          docker build -f .github/docker/ci-linux.Dockerfile -t "${TAG_IMAGE}" -t "${LATEST_IMAGE}" .github/docker
+          docker push "${TAG_IMAGE}"
+          if [ "${GITHUB_REF}" = "refs/heads/master" ] || ! docker manifest inspect "${LATEST_IMAGE}" >/dev/null 2>&1; then
+            docker push "${LATEST_IMAGE}"
+          fi
+          echo "image=${TAG_IMAGE}" >> "${GITHUB_OUTPUT}"
+
+  linux:
+    name: Linux (fmt, clippy, test)
+    needs: linux-image
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    container:
+      image: ${{ needs.linux-image.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - uses: useblacksmith/checkout@v1
 
       - name: Rust cache
         uses: swatinem/rust-cache@v2

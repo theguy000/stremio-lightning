@@ -14,7 +14,7 @@ use stremio_lightning::screens::mods;
 use stremio_lightning::screens::mods::log_selection::{Filter, LogSelection};
 use stremio_lightning::{MainWindow, ModsUi, Section};
 
-mod support;
+use crate::support;
 
 use support::ui_driver::{self, Outcome};
 

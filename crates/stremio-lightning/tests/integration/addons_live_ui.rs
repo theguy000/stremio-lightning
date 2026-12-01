@@ -20,7 +20,7 @@
 //! through the app's Add-addon dialog, which is the same `InstallAddon` action a marketplace card
 //! presses.
 
-mod support;
+use crate::support;
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
