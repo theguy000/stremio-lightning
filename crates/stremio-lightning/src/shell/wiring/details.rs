@@ -27,7 +27,7 @@ impl Wiring {
         ui.set_expect_streams(expect_streams);
     }
 
-    pub(super) fn open_item(&self, id: String, kind: String, _title: String) {
+    pub(crate) fn open_item(&self, id: String, kind: String, _title: String) {
         let resume_vid = details::library_video_id(self.app.runtime(), &id);
         let expect_streams = resume_vid.is_some() || kind == "movie";
         self.app.details().clear_snapshot();

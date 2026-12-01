@@ -13,6 +13,7 @@ use crate::plumbing::stream_server::Supervisor;
 use crate::MainWindow;
 
 pub(crate) mod auth;
+pub(crate) mod deep_link;
 pub(crate) mod gamepad;
 pub(crate) mod pip;
 pub(crate) mod pip_drag;
@@ -67,9 +68,15 @@ fn dispatch_settings_sync(id: u64) {
     }
 }
 
+pub(crate) fn dispatch_deep_links(id: u64, window: &MainWindow, targets: &[String]) {
+    if let Some(wiring) = lookup_shell(id) {
+        deep_link::handle_targets(window, &wiring, targets);
+    }
+}
+
 /// Attaches the desktop window, winit host, themes, video host, stream server, and callbacks to
 /// `app`, wiring `AppNotice` push notifications so zero polling timers are needed.
-pub(crate) fn attach(window: &MainWindow, app: Arc<App>, tokio: tokio::runtime::Handle) {
+pub(crate) fn attach(window: &MainWindow, app: Arc<App>, tokio: tokio::runtime::Handle) -> u64 {
     theme_apply::apply_and_record(window, app.data_dir(), app.logs());
     let video = video_host::VideoPlayer::install(window, app.logs().clone());
     let server = Arc::new(Supervisor::new(
@@ -199,6 +206,7 @@ pub(crate) fn attach(window: &MainWindow, app: Arc<App>, tokio: tokio::runtime::
     tray::install(window, app.clone(), video.clone());
     wiring.report_server_state(server.start());
     wiring.init_mods();
+    shell_id
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
