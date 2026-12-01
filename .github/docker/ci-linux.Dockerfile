@@ -12,7 +12,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 RUN set -eux; \
     printf 'Acquire::Retries "5";\nAcquire::http::Timeout "15";\n' > /etc/apt/apt.conf.d/80-retries; \
     if ! apt-get update; then \
-      sed -i -E 's|https?://(archive|security)\.ubuntu\.com/ubuntu/?|https://mirrors.edge.kernel.org/ubuntu/|g' /etc/apt/sources.list.d/ubuntu.sources; \
+      sed -i -E 's#https?://(archive|security)\.ubuntu\.com/ubuntu/?#http://mirrors.edge.kernel.org/ubuntu/#g' /etc/apt/sources.list.d/ubuntu.sources; \
       apt-get update; \
     fi; \
     apt-get install -y --no-install-recommends \
