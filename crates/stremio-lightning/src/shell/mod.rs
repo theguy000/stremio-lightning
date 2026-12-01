@@ -145,6 +145,7 @@ pub(crate) fn attach(window: &MainWindow, app: Arc<App>, tokio: tokio::runtime::
         let app_focus = app.clone();
         let video_focus = video.clone();
         let win_focus = window.as_weak();
+        let pip_focus = pip.clone();
         let app_min = app.clone();
         let video_min = video.clone();
         let win_min = window.as_weak();
@@ -157,6 +158,7 @@ pub(crate) fn attach(window: &MainWindow, app: Arc<App>, tokio: tokio::runtime::
                 focused,
                 was_focused,
                 win_focus.upgrade().is_some_and(|w| w.get_playing()),
+                pip_focus.is_active(),
                 app_focus.local_extras().pause_on_lost_focus,
             ) {
                 FocusAction::SyncAccount => app_focus.sync_account(),
@@ -210,11 +212,14 @@ fn focus_action(
     focused: bool,
     was_focused: bool,
     playing: bool,
+    pip_active: bool,
     pause_on_lost_focus: bool,
 ) -> FocusAction {
     match (was_focused, focused) {
         (false, true) => FocusAction::SyncAccount,
-        (true, false) if playing && pause_on_lost_focus => FocusAction::PausePlayback,
+        (true, false) if playing && !pip_active && pause_on_lost_focus => {
+            FocusAction::PausePlayback
+        }
         _ => FocusAction::None,
     }
 }
@@ -245,8 +250,17 @@ mod tests {
         ];
         for (focused, was_focused, playing, enabled, expected) in cases {
             assert_eq!(
-                focus_action(focused, was_focused, playing, enabled),
+                focus_action(focused, was_focused, playing, false, enabled),
                 expected
+            );
+            let pip_expected = if expected == FocusAction::PausePlayback {
+                FocusAction::None
+            } else {
+                expected
+            };
+            assert_eq!(
+                focus_action(focused, was_focused, playing, true, enabled),
+                pip_expected
             );
         }
     }

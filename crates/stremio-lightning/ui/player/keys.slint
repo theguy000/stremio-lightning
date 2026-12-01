@@ -212,33 +212,19 @@ export component PlayerKeyHandler inherits Rectangle {
         }
         KeyBinding {
             keys: @keys("s");
-            activated => {
-                root.menu = root.menu == "subtitles" ? "" : "subtitles";
-                root.drawer-open = false;
-            }
+            activated => { if (!root.pip) { root.menu = root.menu == "subtitles" ? "" : "subtitles"; root.drawer-open = false; } }
         }
         KeyBinding {
             keys: @keys("a");
-            activated => {
-                root.menu = root.menu == "audio" ? "" : "audio";
-                root.drawer-open = false;
-            }
+            activated => { if (!root.pip) { root.menu = root.menu == "audio" ? "" : "audio"; root.drawer-open = false; } }
         }
         KeyBinding {
             keys: @keys("r");
-            activated => {
-                root.menu = root.menu == "speed" ? "" : "speed";
-                root.drawer-open = false;
-            }
+            activated => { if (!root.pip) { root.menu = root.menu == "speed" ? "" : "speed"; root.drawer-open = false; } }
         }
         KeyBinding {
             keys: @keys("i");
-            activated => {
-                if (root.has-episodes) {
-                    root.drawer-open = !root.drawer-open;
-                    root.menu = "";
-                }
-            }
+            activated => { if (!root.pip && root.has-episodes) { root.drawer-open = !root.drawer-open; root.menu = ""; } }
         }
         KeyBinding {
             keys: @keys(Shift + "n");

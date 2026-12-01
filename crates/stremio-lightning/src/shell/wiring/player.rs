@@ -199,13 +199,10 @@ impl Wiring {
             "copy-stream" => player::stream_link(&model.player),
             "copy-magnet" => player::magnet_link(&model.player),
             "download" => player::download_link(&model.player),
-            "download-subtitles" => self
-                .app
-                .player()
-                .view()
-                .subtitles
-                .first()
-                .map(|subtitle| subtitle.url.clone()),
+            "download-subtitles" => {
+                let view = self.app.player().view();
+                view.subtitles.first().map(|s| s.url.clone())
+            }
             _ => None,
         };
         drop(model);
@@ -216,11 +213,8 @@ impl Wiring {
             },
             _ => match target {
                 Some(url) => {
-                    let said = match clipboard::copy(&url) {
-                        Ok(()) => "Copied".to_owned(),
-                        Err(error) => error,
-                    };
-                    self.say(&said);
+                    let msg = clipboard::copy(&url).map_or_else(|e| e, |()| "Copied".to_owned());
+                    self.say(&msg);
                 }
                 None => self.say("Nothing to copy"),
             },
@@ -246,7 +240,12 @@ impl Wiring {
         }
         let upgraded = self.window.upgrade();
         self.clear_skip_if_needed(upgraded.as_ref());
-        let Some(url) = data.url.clone() else { return };
+        let Some(url) = data.url.clone() else {
+            if !data.error.is_empty() {
+                self.player_exit_pip();
+            }
+            return;
+        };
         match self.video.play(&url, data.resume_at) {
             Ok(()) => {
                 *self.player_loaded.lock().unwrap() = data.key.clone();

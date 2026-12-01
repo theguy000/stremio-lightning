@@ -51,9 +51,13 @@ fn pip_toggles_only_while_playing_and_exits_on_escape_and_player_back() {
     assert!(!player_ui.get_pip());
     assert!(booted.window.get_playing());
 
-    // Pressing `p` enters PiP, and pressing `p` again exits PiP.
+    // Pressing `p` enters PiP; menu hotkeys stay ignored in PiP; pressing `p` again exits PiP.
     tap_key(&booted.window, "p".into());
     assert!(player_ui.get_pip());
+    for key in ["s", "a", "r"] {
+        tap_key(&booted.window, key.into());
+        assert_eq!(player_ui.get_menu().as_str(), "");
+    }
     tap_key(&booted.window, "p".into());
     assert!(!player_ui.get_pip());
 
