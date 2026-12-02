@@ -49,10 +49,10 @@ pub(crate) fn restart_app(server: &Supervisor) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| format!("Could not locate executable: {e}"))?;
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     let _ = server.stop();
-    std::process::Command::new(exe)
-        .args(args)
-        .spawn()
-        .map_err(|e| format!("Could not restart app: {e}"))?;
+    if let Err(e) = std::process::Command::new(exe).args(args).spawn() {
+        let _ = server.start();
+        return Err(format!("Could not restart app: {e}"));
+    }
     crate::shell::tray::clear_for_restart();
     let _ = slint::quit_event_loop();
     Ok(())

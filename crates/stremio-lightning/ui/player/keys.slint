@@ -8,6 +8,7 @@ export component PlayerKeyHandler inherits Rectangle {
     in property <float> speed;
     in property <float> seek-step: 10;
     in property <float> seek-short-step: 3;
+    in property <bool> loaded: false;
     in property <bool> fullscreen: false;
     in property <bool> pip: false;
     in property <bool> pointer-pressed: false;
@@ -204,11 +205,11 @@ export component PlayerKeyHandler inherits Rectangle {
         }
         KeyBinding {
             keys: @keys("c");
-            activated => { if (root.live) { root.toggle-subtitles(); } }
+            activated => { if (!root.pip && root.live) { root.toggle-subtitles(); } }
         }
         KeyBinding {
             keys: @keys("v");
-            activated => { if (root.live) { root.cycle-scale(); } }
+            activated => { if (!root.pip && root.live) { root.cycle-scale(); } }
         }
         KeyBinding {
             keys: @keys("s");
@@ -228,43 +229,43 @@ export component PlayerKeyHandler inherits Rectangle {
         }
         KeyBinding {
             keys: @keys(Shift + "n");
-            activated => { if (root.live) { root.play-next(); } }
+            activated => { if (!root.pip && root.live) { root.play-next(); } }
         }
         KeyBinding {
             keys: @keys("p");
-            activated => { if (root.live) { root.toggle-pip(); } }
+            activated => { if (root.live && (root.pip || root.loaded)) { root.toggle-pip(); } }
         }
         KeyBinding {
             keys: @keys("f");
-            activated => { if (root.live) { root.toggle-fullscreen(); } }
+            activated => { if (!root.pip && root.live) { root.toggle-fullscreen(); } }
         }
         KeyBinding {
             keys: @keys(F11);
-            activated => { if (root.live) { root.toggle-fullscreen(); } }
+            activated => { if (!root.pip && root.live) { root.toggle-fullscreen(); } }
         }
         KeyBinding {
             keys: @keys("-");
-            activated => { if (root.live) { root.step-subtitles-size(-5); } }
+            activated => { if (!root.pip && root.live) { root.step-subtitles-size(-5); } }
         }
         KeyBinding {
             keys: @keys("=");
-            activated => { if (root.live) { root.step-subtitles-size(5); } }
+            activated => { if (!root.pip && root.live) { root.step-subtitles-size(5); } }
         }
         KeyBinding {
             keys: @keys("g");
-            activated => { if (root.live) { root.step-subtitles-offset(-250); } }
+            activated => { if (!root.pip && root.live) { root.step-subtitles-offset(-250); } }
         }
         KeyBinding {
             keys: @keys("h");
-            activated => { if (root.live) { root.step-subtitles-offset(250); } }
+            activated => { if (!root.pip && root.live) { root.step-subtitles-offset(250); } }
         }
         KeyBinding {
             keys: @keys("]");
-            activated => { if (root.live) { root.set-speed(Math.min(root.speed + 0.25, 4)); } }
+            activated => { if (!root.pip && root.live) { root.set-speed(Math.min(root.speed + 0.25, 4)); } }
         }
         KeyBinding {
             keys: @keys("[");
-            activated => { if (root.live) { root.set-speed(Math.max(root.speed - 0.25, 0.1)); } }
+            activated => { if (!root.pip && root.live) { root.set-speed(Math.max(root.speed - 0.25, 0.1)); } }
         }
         KeyBinding {
             keys: @keys(Escape);

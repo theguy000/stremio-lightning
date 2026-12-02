@@ -4,7 +4,16 @@ pub const PIP_DEFAULT_WIDTH: u32 = 480;
 pub const PIP_DEFAULT_HEIGHT: u32 = 270;
 pub const PIP_MIN_WIDTH: u32 = 320;
 pub const PIP_MIN_HEIGHT: u32 = 180;
+pub const PIP_MAX_WIDTH: u32 = 960;
+pub const PIP_MAX_HEIGHT: u32 = 540;
 pub const PIP_CORNER_MARGIN: i32 = 24;
+
+pub fn is_valid_pip_size(width: u32, height: u32) -> bool {
+    width >= PIP_MIN_WIDTH
+        && height >= PIP_MIN_HEIGHT
+        && width <= PIP_MAX_WIDTH
+        && height <= PIP_MAX_HEIGHT
+}
 
 /// Monitor work area rectangle in physical pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,8 +37,13 @@ pub struct PipSettings {
 }
 
 impl PipSettings {
-    /// Returns the remembered PiP logical size, clamped to at least 320x180.
+    /// Returns the remembered PiP logical size, recovering oversized values back to default.
     pub fn resolved_size(&self) -> (u32, u32) {
+        if self.width.is_some_and(|w| w > PIP_MAX_WIDTH)
+            || self.height.is_some_and(|h| h > PIP_MAX_HEIGHT)
+        {
+            return (PIP_DEFAULT_WIDTH, PIP_DEFAULT_HEIGHT);
+        }
         let width = self
             .width
             .map(|w| w.max(PIP_MIN_WIDTH))
@@ -62,12 +76,13 @@ impl PipSettings {
         }
     }
 
-    /// Saves the last active PiP logical size and optional physical position.
+    /// Saves the last active PiP logical size and optional physical position when within PiP bounds.
     pub fn record_geometry(&mut self, width: u32, height: u32, pos: Option<(i32, i32)>) {
-        if width >= PIP_MIN_WIDTH && height >= PIP_MIN_HEIGHT {
-            self.width = Some(width);
-            self.height = Some(height);
+        if !is_valid_pip_size(width, height) {
+            return;
         }
+        self.width = Some(width);
+        self.height = Some(height);
         if let Some((x, y)) = pos {
             self.x = Some(x);
             self.y = Some(y);
@@ -120,6 +135,22 @@ mod tests {
         pip.record_geometry(0, 0, None);
         assert_eq!(pip.resolved_size(), (640, 360));
         assert_eq!((pip.x, pip.y), (Some(100), Some(200)));
+    }
+
+    #[test]
+    fn oversized_geometry_is_ignored_and_corrupted_saved_size_resets() {
+        let mut pip = PipSettings::default();
+        pip.record_geometry(640, 360, Some((100, 200)));
+        pip.record_geometry(1328, 717, Some((296, 189)));
+        assert_eq!(pip.resolved_size(), (640, 360));
+        assert_eq!((pip.x, pip.y), (Some(100), Some(200)));
+
+        let corrupted = PipSettings {
+            width: Some(1328),
+            height: Some(717),
+            ..Default::default()
+        };
+        assert_eq!(corrupted.resolved_size(), (480, 270));
     }
 
     #[test]

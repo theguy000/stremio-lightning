@@ -6,7 +6,10 @@ use libmpv2::{mpv_end_file_reason, Mpv};
 use stremio_core::types::player::VideoScale;
 
 use super::gl::{gl_proc, Gl, GlLookup};
-use super::{describe, sub_add_arguments, DesiredSettings, PlayerConfig, Status, Track};
+use super::{
+    describe, reconcile_idle_or_error, sub_add_arguments, DesiredSettings, PlayerConfig, Status,
+    Track,
+};
 use crate::plumbing::logs::{Level, Logs, Source};
 
 pub(crate) struct MpvSession {
@@ -129,8 +132,11 @@ impl MpvSession {
     /// field of `Status` changed from `previous`.
     pub(crate) fn poll_status(&mut self, previous: &Status, logs: &Logs) -> Option<Status> {
         let mut next = previous.clone();
-        self.drain_events(&mut next, logs);
-        let merged = next.with_measured(self.read_status());
+        let raw_error = self.drain_events(&mut next, logs);
+        let idle_active = self.flag("idle-active").unwrap_or(false);
+        let eof_reached = self.flag("eof-reached").unwrap_or(false);
+        let mut merged = next.with_measured(self.read_status());
+        reconcile_idle_or_error(previous, &mut merged, idle_active, eof_reached, raw_error);
         (&merged != previous).then_some(merged)
     }
 
@@ -193,9 +199,24 @@ impl MpvSession {
         }
     }
 
-    fn drain_events(&mut self, status: &mut Status, logs: &Logs) {
+    fn drain_events(&mut self, status: &mut Status, logs: &Logs) -> Option<i32> {
+        let mut raw_error = None;
         while let Some(event) = self.mpv.wait_event(0.0) {
-            let Ok(event) = event else { continue };
+            let event = match event {
+                Ok(event) => event,
+                Err(err) => {
+                    if let libmpv2::Error::Raw(code) = err {
+                        raw_error = Some(code);
+                    }
+                    logs.record(
+                        Source::App,
+                        "Player",
+                        Level::Warn,
+                        format!("mpv event error: {err}"),
+                    );
+                    continue;
+                }
+            };
             match event {
                 Event::StartFile => {
                     status.loaded = false;
@@ -240,5 +261,6 @@ impl MpvSession {
                 _ => {}
             }
         }
+        raw_error
     }
 }

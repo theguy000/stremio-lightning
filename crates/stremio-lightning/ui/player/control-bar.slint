@@ -231,6 +231,7 @@ export component PlayerControlBar inherits Rectangle {
             x: bar.last - bar.step;
             rem-size: root.rem-size;
             glyph: @image-url("../icons/pip-enter.svg");
+            enabled: root.loaded;
             clicked => { root.toggle-pip(); }
         }
         PlayerButton {

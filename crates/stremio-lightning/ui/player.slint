@@ -62,6 +62,7 @@ export component PlayerScreen inherits Rectangle {
     property <float> remaining: PlayerUi.duration - root.shown-time;
     property <bool> can-seek: PlayerUi.seekable && PlayerUi.duration > 0 && root.loaded-state;
     property <bool> next-open: PlayerUi.has-next && !root.next-dismissed && root.remaining > 0 && root.remaining <= PlayerUi.next-notice;
+    property <length> hud-rem: PlayerUi.pip ? 9px : root.rem-size;
     property <bool> controls-visible: root.idle < 6 || PlayerUi.menu != "" || root.drawer-open || !root.loaded-state || PlayerUi.error != "";
 
     function close-menus() {
@@ -91,16 +92,22 @@ export component PlayerScreen inherits Rectangle {
 
     changed volume-state => {
         root.idle = 0;
-        root.volume-shown = true;
-        root.volume-shown-value = root.volume-state;
-        volume-clock.running = false;
-        volume-clock.running = true;
+        if (PlayerUi.pip) {
+            root.show-indicator("Volume " + Math.round(root.volume-state) + "%");
+        } else {
+            root.volume-shown = true;
+            root.volume-shown-value = root.volume-state;
+            volume-clock.running = false; volume-clock.running = true;
+        }
     }
     changed muted-state => {
         root.idle = 0;
-        root.volume-shown = true;
-        volume-clock.running = false;
-        volume-clock.running = true;
+        if (PlayerUi.pip) {
+            root.show-indicator(root.muted-state ? "Muted" : "Volume " + Math.round(root.volume-state) + "%");
+        } else {
+            root.volume-shown = true;
+            volume-clock.running = false; volume-clock.running = true;
+        }
     }
     changed speed-hold-active => {
         if (!root.speed-hold-active) {
@@ -163,26 +170,27 @@ export component PlayerScreen inherits Rectangle {
     }
 
     if !PlayerUi.loaded && PlayerUi.error == "": PlayerBufferingOverlay {
-        x: 0; y: 0; width: root.width; height: root.height; rem-size: root.rem-size;
+        x: 0; y: 0; width: root.width; height: root.height; rem-size: root.hud-rem;
         backdrop: PlayerUi.backdrop; has-backdrop: PlayerUi.has-backdrop;
         logo: PlayerUi.logo; has-logo: PlayerUi.has-logo; expects-logo: PlayerUi.expects-logo;
         title: PlayerUi.title; buffering: PlayerUi.buffering; pulse: root.pulse;
     }
     if PlayerUi.error != "" && !PlayerUi.loaded: PlayerErrorOverlay {
-        x: 0; y: 0; width: root.width; height: root.height; rem-size: root.rem-size; error: PlayerUi.error;
+        x: 0; y: 0; width: root.width; height: root.height; rem-size: root.hud-rem; error: PlayerUi.error;
     }
-    if root.volume-shown && root.controls-visible: PlayerVolumeIndicator {
+    if !PlayerUi.pip && root.volume-shown && root.controls-visible: PlayerVolumeIndicator {
         x: (root.width - self.width) / 2; y: (root.height - self.height) / 2;
         rem-size: root.rem-size; volume-glyph: root.volume-glyph; volume-value: root.volume-shown-value;
     }
     if root.speed-hold-active: PlayerSpeedHoldPill {
         x: (root.width - self.width) / 2;
-        y: root.controls-visible ? 5.6 * root.rem-size : 2.2 * root.rem-size;
-        rem-size: root.rem-size;
+        y: PlayerUi.pip ? 10px : (root.controls-visible ? 5.6 * root.rem-size : 2.2 * root.rem-size);
+        rem-size: root.hud-rem;
     }
     if root.indicator != "" && root.controls-visible: PlayerToastIndicator {
-        x: (root.width - self.width) / 2; y: root.height - 14 * root.rem-size;
-        rem-size: root.rem-size; text: root.indicator;
+        x: (root.width - self.width) / 2;
+        y: PlayerUi.pip ? (root.speed-hold-active ? 38px : 10px) : root.height - 14 * root.rem-size;
+        rem-size: root.hud-rem; text: root.indicator;
     }
     if PlayerUi.pip && root.controls-visible: PlayerPipOverlay {
         x: 0; y: 0; width: root.width; height: root.height;
@@ -265,7 +273,7 @@ export component PlayerScreen inherits Rectangle {
         paused: PlayerUi.paused; has-episodes: PlayerUi.has-episodes; next-open: root.next-open;
         volume: PlayerUi.volume; speed: PlayerUi.speed;
         seek-step: PlayerUi.seek-step; seek-short-step: PlayerUi.seek-short-step;
-        fullscreen: PlayerUi.fullscreen; pip: PlayerUi.pip; pointer-pressed: screen.pressed; esc-exit-fullscreen: PlayerUi.esc-exit-fullscreen;
+        loaded: PlayerUi.loaded; fullscreen: PlayerUi.fullscreen; pip: PlayerUi.pip; pointer-pressed: screen.pressed; esc-exit-fullscreen: PlayerUi.esc-exit-fullscreen;
         menu <=> PlayerUi.menu; drawer-open <=> root.drawer-open; speed-hold-active <=> root.speed-hold-active;
         play-pause => { PlayerUi.play-pause(); } seek-by(o) => { PlayerUi.seek-by(o); }
         set-volume(v) => { PlayerUi.set-volume(v); } toggle-muted => { PlayerUi.toggle-muted(); }

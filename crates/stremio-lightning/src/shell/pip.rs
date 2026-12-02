@@ -11,31 +11,21 @@ use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::window::{Window, WindowLevel};
 
 use crate::app::App;
-use crate::plumbing::pip_settings::{PIP_MIN_HEIGHT, PIP_MIN_WIDTH};
-use crate::shell::pip_drag::{apply_pip_bounds, PipDrag};
+use crate::plumbing::pip_settings::{is_valid_pip_size, PIP_MIN_HEIGHT, PIP_MIN_WIDTH};
+use crate::shell::pip_drag::{apply_exit_bounds, apply_pip_bounds, PipDrag, PipRestore};
 use crate::shell::{pip_linux, tray};
 use crate::{MainWindow, PlayerUi};
-
-const NORMAL_MIN_WIDTH: u32 = 1000;
-const NORMAL_MIN_HEIGHT: u32 = 650;
 
 const WAYLAND_PIP_HINT: &str =
     "On Wayland, pin PiP with your desktop or enable 'Prefer X11 for Always-on-Top PiP' in Settings.";
 
-#[derive(Clone, Debug)]
-struct PipRestore {
-    was_fullscreen: bool,
-    was_maximized: bool,
-    saved_size: Option<LogicalSize<f64>>,
-    saved_pos: Option<PhysicalPosition<i32>>,
-    prior_always_on_top: bool,
-}
-
 #[derive(Default)]
 struct PipInner {
     active: bool,
+    transition_gen: u64,
     transitioning: bool,
     restore: Option<PipRestore>,
+    settling_restore: Option<PipRestore>,
     last_pip_size: Option<(u32, u32)>,
     last_pip_pos: Option<(i32, i32)>,
 }
@@ -61,27 +51,24 @@ impl PipController {
         }
     }
 
-    /// Enters PiP if the Player screen is active. Returns an optional one-time native Wayland hint.
+    /// Enters PiP if the Player screen is active with a loaded stream.
     pub(crate) fn enter(&self, window: &MainWindow, app: &App) -> Option<String> {
-        if !window.get_playing() {
+        let ui = window.global::<PlayerUi>();
+        if !window.get_playing() || !ui.get_loaded() || !ui.get_error().is_empty() {
             return None;
         }
-        {
+        let (gen, reused_restore) = {
             let mut st = self.inner.lock().unwrap();
             if st.active {
                 return None;
             }
             st.active = true;
             st.transitioning = true;
+            st.transition_gen = st.transition_gen.wrapping_add(1);
             st.last_pip_size = None;
             st.last_pip_pos = None;
-        }
-
-        let was_fullscreen = window.window().is_fullscreen();
-        let prior_always_on_top = tray::always_on_top();
-        let mut was_maximized = false;
-        let mut saved_size = None;
-        let mut saved_pos = None;
+            (st.transition_gen, st.settling_restore.take())
+        };
 
         let (pip_w, pip_h, pip_snapshot) = {
             let extras = app.local_extras();
@@ -89,20 +76,25 @@ impl PipController {
             (w, h, extras.pip.clone())
         };
 
-        let ui = window.global::<PlayerUi>();
         ui.set_menu("".into());
         ui.set_pip(true);
 
+        let was_fullscreen = window.window().is_fullscreen();
         if was_fullscreen {
             window.window().set_fullscreen(false);
             ui.set_fullscreen(false);
         }
 
+        let prior_always_on_top = tray::always_on_top();
+        let mut was_maximized = false;
+        let mut saved_size = None;
+        let mut saved_pos = None;
         let mut is_wayland = false;
+
         let _ = window.window().with_winit_window(|w: &Window| {
             is_wayland = pip_linux::is_wayland_window(w);
             was_maximized = w.is_maximized();
-            if !was_fullscreen && !was_maximized {
+            if reused_restore.is_none() && !was_fullscreen && !was_maximized {
                 let scale = w.scale_factor().max(0.5);
                 let inner = w.inner_size();
                 if inner.width > 0 && inner.height > 0 {
@@ -117,35 +109,33 @@ impl PipController {
             w.set_resizable(true);
             w.set_decorations(false);
             w.set_window_level(WindowLevel::AlwaysOnTop);
-            let _ = w.request_inner_size(LogicalSize::new(pip_w, pip_h));
-
             apply_pip_bounds(w, pip_w, pip_h, &pip_snapshot, is_wayland);
         });
 
-        {
-            let mut st = self.inner.lock().unwrap();
-            st.restore = Some(PipRestore {
-                was_fullscreen,
-                was_maximized,
-                saved_size,
-                saved_pos,
-                prior_always_on_top,
-            });
-        }
+        self.inner.lock().unwrap().restore = Some(reused_restore.unwrap_or(PipRestore {
+            was_fullscreen,
+            was_maximized,
+            saved_size,
+            saved_pos,
+            prior_always_on_top,
+        }));
 
-        // Re-apply size & corner position after `no-frame` strips the OS titlebar, then clear the
-        // transition guard so initial enter resize/move events do not overwrite saved geometry.
         let inner_done = self.inner.clone();
         let weak = window.as_weak();
         let _ = slint::invoke_from_event_loop(move || {
             if let Some(win) = weak.upgrade() {
-                if inner_done.lock().unwrap().active {
+                let st = inner_done.lock().unwrap();
+                if st.active && st.transition_gen == gen {
+                    drop(st);
                     let _ = win.window().with_winit_window(|w: &Window| {
                         apply_pip_bounds(w, pip_w, pip_h, &pip_snapshot, is_wayland);
                     });
                 }
             }
-            inner_done.lock().unwrap().transitioning = false;
+            let mut st = inner_done.lock().unwrap();
+            if st.active && st.transition_gen == gen {
+                st.transitioning = false;
+            }
         });
 
         if is_wayland {
@@ -162,14 +152,18 @@ impl PipController {
     /// Exits PiP if active, persists PiP geometry, and restores the prior window state.
     pub(crate) fn exit(&self, window: &MainWindow, app: &App) {
         self.drag.end();
-        let (restore, last_size, last_pos) = {
+        let (gen, was_transitioning, restore, last_size, last_pos) = {
             let mut st = self.inner.lock().unwrap();
             if !st.active {
                 return;
             }
+            let was_transitioning = st.transitioning;
             st.active = false;
             st.transitioning = true;
+            st.transition_gen = st.transition_gen.wrapping_add(1);
             (
+                st.transition_gen,
+                was_transitioning,
                 st.restore.take(),
                 st.last_pip_size.take(),
                 st.last_pip_pos.take(),
@@ -178,28 +172,33 @@ impl PipController {
 
         let mut measured_size = last_size;
         let mut measured_pos = last_pos;
-        let _ = window.window().with_winit_window(|w: &Window| {
-            let scale = w.scale_factor().max(0.5);
-            let inner = w.inner_size();
-            if inner.width > 0 && inner.height > 0 {
-                let logical = inner.to_logical::<f64>(scale);
-                measured_size = Some((logical.width.round() as u32, logical.height.round() as u32));
-            }
-            if !pip_linux::is_wayland_window(w) {
-                if let Ok(pos) = w.outer_position() {
-                    measured_pos = Some((pos.x, pos.y));
+        if !was_transitioning {
+            let _ = window.window().with_winit_window(|w: &Window| {
+                if w.is_minimized().unwrap_or(false) {
+                    return;
                 }
-            }
-        });
+                let scale = w.scale_factor().max(0.5);
+                let inner = w.inner_size();
+                if inner.width > 0 && inner.height > 0 {
+                    let logical = inner.to_logical::<f64>(scale);
+                    let (lw, lh) = (logical.width.round() as u32, logical.height.round() as u32);
+                    if is_valid_pip_size(lw, lh) {
+                        measured_size = Some((lw, lh));
+                        if !pip_linux::is_wayland_window(w) {
+                            if let Ok(pos) = w.outer_position() {
+                                measured_pos = Some((pos.x, pos.y));
+                            }
+                        }
+                    }
+                }
+            });
+        }
 
-        if let Some((w, h)) = measured_size {
+        if let Some((w, h)) = measured_size.filter(|&(w, h)| is_valid_pip_size(w, h)) {
             let mut extras = app.local_extras();
             extras.pip.record_geometry(w, h, measured_pos);
             extras.save(app.data_dir());
         }
-
-        let ui = window.global::<PlayerUi>();
-        ui.set_pip(false);
 
         let restore = restore.unwrap_or(PipRestore {
             was_fullscreen: false,
@@ -208,45 +207,31 @@ impl PipController {
             saved_pos: None,
             prior_always_on_top: tray::always_on_top(),
         });
-
-        let _ = window.window().with_winit_window(|w: &Window| {
-            w.set_window_level(if restore.prior_always_on_top {
-                WindowLevel::AlwaysOnTop
-            } else {
-                WindowLevel::Normal
-            });
-            w.set_decorations(true);
-            w.set_min_inner_size(Some(LogicalSize::new(NORMAL_MIN_WIDTH, NORMAL_MIN_HEIGHT)));
-
-            if !restore.was_fullscreen && !restore.was_maximized {
-                if !pip_linux::is_wayland_window(w) {
-                    if let Some(pos) = restore.saved_pos {
-                        w.set_outer_position(pos);
-                    }
-                }
-            } else if restore.was_maximized && !restore.was_fullscreen {
-                w.set_maximized(true);
+        {
+            let mut st = self.inner.lock().unwrap();
+            if !st.active && st.transition_gen == gen {
+                st.settling_restore = Some(restore.clone());
             }
-        });
-
-        let target = restore
-            .saved_size
-            .unwrap_or_else(|| LogicalSize::new(1328.0, 717.0));
-        // Use Slint's `set_size` so `WinitWindowAdapter::pending_requested_size` is updated
-        // before `update_window_properties` clamps the window to the restored `min-width/height`.
-        window.window().set_size(slint::LogicalSize::new(
-            target.width as f32,
-            target.height as f32,
-        ));
-
-        if restore.was_fullscreen {
-            window.window().set_fullscreen(true);
-            ui.set_fullscreen(window.window().is_fullscreen());
         }
 
+        window.global::<PlayerUi>().set_pip(false);
+        apply_exit_bounds(window, &restore, true);
+
         let inner_done = self.inner.clone();
+        let weak = window.as_weak();
         let _ = slint::invoke_from_event_loop(move || {
-            inner_done.lock().unwrap().transitioning = false;
+            if let Some(win) = weak.upgrade() {
+                let st = inner_done.lock().unwrap();
+                if !st.active && st.transition_gen == gen {
+                    drop(st);
+                    apply_exit_bounds(&win, &restore, false);
+                }
+            }
+            let mut st = inner_done.lock().unwrap();
+            if !st.active && st.transition_gen == gen {
+                st.transitioning = false;
+                st.settling_restore = None;
+            }
         });
     }
 
@@ -260,7 +245,7 @@ impl PipController {
         }
         let logical = size.to_logical::<f64>(scale.max(0.5));
         let (w, h) = (logical.width.round() as u32, logical.height.round() as u32);
-        if w >= PIP_MIN_WIDTH && h >= PIP_MIN_HEIGHT {
+        if is_valid_pip_size(w, h) {
             st.last_pip_size = Some((w, h));
         }
     }

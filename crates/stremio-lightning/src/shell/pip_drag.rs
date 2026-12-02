@@ -7,10 +7,80 @@
 use std::sync::Mutex;
 
 use i_slint_backend_winit::WinitWindowAccessor;
+use slint::ComponentHandle;
 use winit::dpi::{LogicalSize, PhysicalPosition};
-use winit::window::Window;
+use winit::window::{Window, WindowLevel};
 
 use crate::plumbing::pip_settings::{MonitorRect, PipSettings, PIP_CORNER_MARGIN};
+
+pub(crate) const NORMAL_MIN_WIDTH: u32 = 1000;
+pub(crate) const NORMAL_MIN_HEIGHT: u32 = 650;
+
+#[derive(Clone, Debug)]
+pub(crate) struct PipRestore {
+    pub(crate) was_fullscreen: bool,
+    pub(crate) was_maximized: bool,
+    pub(crate) saved_size: Option<LogicalSize<f64>>,
+    pub(crate) saved_pos: Option<PhysicalPosition<i32>>,
+    pub(crate) prior_always_on_top: bool,
+}
+
+pub(crate) fn apply_exit_bounds(window: &crate::MainWindow, restore: &PipRestore, initial: bool) {
+    let slint_win = window.window();
+    let ui = window.global::<crate::PlayerUi>();
+    let target = restore
+        .saved_size
+        .unwrap_or_else(|| LogicalSize::new(1328.0, 717.0));
+
+    let _ = slint_win.with_winit_window(|w: &Window| {
+        if w.is_minimized().unwrap_or(false) {
+            w.set_minimized(false);
+        }
+        w.set_window_level(if restore.prior_always_on_top {
+            WindowLevel::AlwaysOnTop
+        } else {
+            WindowLevel::Normal
+        });
+        if !restore.was_fullscreen
+            && !restore.was_maximized
+            && !crate::shell::pip_linux::is_wayland_window(w)
+        {
+            if let Some(pos) = restore.saved_pos {
+                w.set_outer_position(pos);
+            }
+        }
+    });
+
+    // Request normal size before raising `min_inner_size` so X11/Openbox does not clamp a small
+    // PiP frame up to 1000x650 near the screen edge.
+    if !restore.was_fullscreen && (!restore.was_maximized || initial) {
+        slint_win.set_size(slint::LogicalSize::new(
+            target.width as f32,
+            target.height as f32,
+        ));
+    }
+
+    let _ = slint_win.with_winit_window(|w: &Window| {
+        w.set_decorations(true);
+        w.set_min_inner_size(Some(LogicalSize::new(NORMAL_MIN_WIDTH, NORMAL_MIN_HEIGHT)));
+        if !restore.was_fullscreen && !restore.was_maximized {
+            if !crate::shell::pip_linux::is_wayland_window(w) {
+                if let Some(pos) = restore.saved_pos {
+                    w.set_outer_position(pos);
+                }
+            }
+        } else if restore.was_maximized && !restore.was_fullscreen && !w.is_maximized() {
+            w.set_maximized(true);
+        }
+    });
+
+    if restore.was_fullscreen {
+        if !slint_win.is_fullscreen() {
+            slint_win.set_fullscreen(true);
+        }
+        ui.set_fullscreen(slint_win.is_fullscreen());
+    }
+}
 
 pub(crate) fn apply_pip_bounds(
     w: &Window,
