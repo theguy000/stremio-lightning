@@ -23,7 +23,7 @@ Then upload every referenced media file with PUT:
   Content-Type: video/mp4   (or image/png)
 
 Evidence rules for every failed check:
-1. Video required (.mp4 or .webm, 5 to 15 seconds):
+1. Video required (.mp4 or .webm, 5 to 15 seconds, under 20 MB; re-encode with ffmpeg -crf 28 if larger):
    Use video for any motion, timing, playback, resize, drag, focus, flicker, or
    window-state bug. Show the trigger and the broken result in one clip.
 2. Screenshot required (.png or .webp):

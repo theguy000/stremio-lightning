@@ -3,6 +3,7 @@ import { renderIndexPage, renderReportPage } from "./ui.js";
 
 const VALID_COLUMNS = new Set(["needs-fix", "fix-later", "passed"]);
 const SAFE_ID_RE = /^[a-z0-9][a-z0-9_-]{0,79}$/i;
+const MAX_MEDIA_BYTES = 24 * 1024 * 1024;
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -72,24 +73,22 @@ function summarizeReport(report) {
   };
 }
 
-async function readIndex(bucket) {
-  const obj = await bucket.get("index.json");
-  if (!obj) return [];
-  try {
-    const parsed = await obj.json();
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+async function readIndex(kv) {
+  const parsed = await kv.get("index", "json");
+  return Array.isArray(parsed) ? parsed : [];
 }
 
-async function upsertIndex(bucket, report) {
+async function upsertIndex(kv, report) {
   const summary = summarizeReport(report);
-  const current = await readIndex(bucket);
+  const current = await readIndex(kv);
   const next = [summary, ...current.filter((r) => r.id !== report.id)].slice(0, 200);
-  await bucket.put("index.json", JSON.stringify(next), {
-    httpMetadata: { contentType: "application/json" },
-  });
+  await kv.put("index", JSON.stringify(next));
+}
+
+async function removeFromIndex(kv, id) {
+  const current = await readIndex(kv);
+  const next = current.filter((r) => r.id !== id);
+  await kv.put("index", JSON.stringify(next));
 }
 
 function makeReportId(report) {
@@ -99,16 +98,19 @@ function makeReportId(report) {
   return [prPart, shaPart, rand].filter(Boolean).join("-").toLowerCase();
 }
 
-async function handleMediaGet(request, bucket, id, mediaPath) {
-  const key = `media/${id}/${mediaPath}`;
+async function handleMediaGet(request, kv, id, mediaPath) {
+  const key = `media:${id}:${mediaPath}`;
+  const { value, metadata } = await kv.getWithMetadata(key, "arrayBuffer");
+  if (!value) return new Response("Not found", { status: 404 });
+
+  const bytes = new Uint8Array(value);
+  const size = bytes.byteLength;
+  const ct = metadata?.contentType || contentTypeFor(mediaPath);
   const rangeHeader = request.headers.get("Range");
 
   if (rangeHeader) {
     const m = rangeHeader.match(/^bytes=(\d+)-(\d*)$/);
     if (m) {
-      const head = await bucket.head(key);
-      if (!head) return new Response("Not found", { status: 404 });
-      const size = head.size;
       const start = Number(m[1]);
       const end = m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
       if (start >= size || start > end) {
@@ -117,34 +119,28 @@ async function handleMediaGet(request, bucket, id, mediaPath) {
           headers: { "Content-Range": `bytes */${size}` },
         });
       }
-      const length = end - start + 1;
-      const obj = await bucket.get(key, { range: { offset: start, length } });
-      if (!obj) return new Response("Not found", { status: 404 });
-      const ct = obj.httpMetadata?.contentType || contentTypeFor(mediaPath);
-      return new Response(obj.body, {
+      const slice = bytes.subarray(start, end + 1);
+      return new Response(slice, {
         status: 206,
         headers: {
           "Content-Type": ct,
           "Content-Disposition": "inline",
           "Accept-Ranges": "bytes",
           "Content-Range": `bytes ${start}-${end}/${size}`,
-          "Content-Length": String(length),
+          "Content-Length": String(slice.byteLength),
           "Cache-Control": "public, max-age=31536000, immutable",
         },
       });
     }
   }
 
-  const obj = await bucket.get(key);
-  if (!obj) return new Response("Not found", { status: 404 });
-  const ct = obj.httpMetadata?.contentType || contentTypeFor(mediaPath);
-  return new Response(obj.body, {
+  return new Response(bytes, {
     status: 200,
     headers: {
       "Content-Type": ct,
       "Content-Disposition": "inline",
       "Accept-Ranges": "bytes",
-      "Content-Length": String(obj.size),
+      "Content-Length": String(size),
       "Cache-Control": "public, max-age=31536000, immutable",
     },
   });
@@ -155,19 +151,19 @@ export default {
     const url = new URL(request.url);
     const { pathname } = url;
     const method = request.method;
-    const bucket = env.QA_BUCKET;
+    const kv = env.QA_STORE;
 
-    if (!bucket) {
-      return json({ error: "QA_BUCKET R2 binding is not configured" }, 500);
+    if (!kv) {
+      return json({ error: "QA_STORE KV binding is not configured" }, 500);
     }
 
     if (method === "GET" && pathname === "/") {
-      const reports = await readIndex(bucket);
+      const reports = await readIndex(kv);
       return html(renderIndexPage(reports));
     }
 
     if (method === "GET" && pathname === "/api/reports") {
-      const reports = await readIndex(bucket);
+      const reports = await readIndex(kv);
       return json({ reports });
     }
 
@@ -186,10 +182,8 @@ export default {
       report.createdAt = report.createdAt || new Date().toISOString();
       report.items = Array.isArray(report.items) ? report.items : [];
 
-      await bucket.put(`reports/${id}.json`, JSON.stringify(report), {
-        httpMetadata: { contentType: "application/json" },
-      });
-      await upsertIndex(bucket, report);
+      await kv.put(`report:${id}`, JSON.stringify(report));
+      await upsertIndex(kv, report);
 
       return json({
         id,
@@ -203,19 +197,30 @@ export default {
     if (method === "GET" && reportPageMatch) {
       const id = decodeURIComponent(reportPageMatch[1]);
       if (!SAFE_ID_RE.test(id)) return new Response("Invalid report id", { status: 400 });
-      const obj = await bucket.get(`reports/${id}.json`);
-      if (!obj) return new Response("Report not found", { status: 404 });
-      const report = await obj.json();
+      const report = await kv.get(`report:${id}`, "json");
+      if (!report) return new Response("Report not found", { status: 404 });
       return html(renderReportPage(report, env.GITHUB_REPO));
     }
 
     const reportApiMatch = pathname.match(/^\/api\/reports\/([^/]+)$/);
-    if (method === "GET" && reportApiMatch) {
+    if (reportApiMatch && (method === "GET" || method === "DELETE")) {
       const id = decodeURIComponent(reportApiMatch[1]);
       if (!SAFE_ID_RE.test(id)) return json({ error: "Invalid report id" }, 400);
-      const obj = await bucket.get(`reports/${id}.json`);
-      if (!obj) return json({ error: "Report not found" }, 404);
-      return json(await obj.json());
+
+      if (method === "GET") {
+        const report = await kv.get(`report:${id}`, "json");
+        if (!report) return json({ error: "Report not found" }, 404);
+        return json(report);
+      }
+
+      if (!isAuthorized(request, env)) return json({ error: "Unauthorized" }, 401);
+      await kv.delete(`report:${id}`);
+      const listed = await kv.list({ prefix: `media:${id}:` });
+      for (const k of listed.keys || []) {
+        await kv.delete(k.name);
+      }
+      await removeFromIndex(kv, id);
+      return json({ deleted: id });
     }
 
     const itemPatchMatch = pathname.match(/^\/api\/reports\/([^/]+)\/items\/([^/]+)$/);
@@ -225,9 +230,8 @@ export default {
       const itemId = decodeURIComponent(itemPatchMatch[2]);
       if (!SAFE_ID_RE.test(id)) return json({ error: "Invalid report id" }, 400);
 
-      const obj = await bucket.get(`reports/${id}.json`);
-      if (!obj) return json({ error: "Report not found" }, 404);
-      const report = await obj.json();
+      const report = await kv.get(`report:${id}`, "json");
+      if (!report) return json({ error: "Report not found" }, 404);
       const item = (report.items || []).find((i) => i.id === itemId);
       if (!item) return json({ error: "Item not found" }, 404);
 
@@ -242,10 +246,8 @@ export default {
       if (typeof body.fixedInCommit === "string") item.fixedInCommit = body.fixedInCommit.slice(0, 40);
       if (typeof body.issueUrl === "string") item.issueUrl = body.issueUrl.slice(0, 300);
 
-      await bucket.put(`reports/${id}.json`, JSON.stringify(report), {
-        httpMetadata: { contentType: "application/json" },
-      });
-      await upsertIndex(bucket, report);
+      await kv.put(`report:${id}`, JSON.stringify(report));
+      await upsertIndex(kv, report);
       return json({ item, summary: summarizeReport(report) });
     }
 
@@ -256,9 +258,14 @@ export default {
       const mediaPath = sanitizeMediaPath(mediaUploadMatch[2]);
       if (!SAFE_ID_RE.test(id) || !mediaPath) return json({ error: "Invalid path" }, 400);
 
+      const buf = await request.arrayBuffer();
+      if (buf.byteLength > MAX_MEDIA_BYTES) {
+        return json({ error: "Media file exceeds 24 MB limit. Re-encode clip with ffmpeg -crf 28." }, 413);
+      }
+
       const ct = request.headers.get("Content-Type") || contentTypeFor(mediaPath);
-      await bucket.put(`media/${id}/${mediaPath}`, request.body, {
-        httpMetadata: { contentType: ct },
+      await kv.put(`media:${id}:${mediaPath}`, buf, {
+        metadata: { contentType: ct, size: buf.byteLength },
       });
       return json({ url: `${url.origin}/media/${id}/${mediaPath}` }, 201);
     }
@@ -268,7 +275,7 @@ export default {
       const id = decodeURIComponent(mediaGetMatch[1]);
       const mediaPath = sanitizeMediaPath(mediaGetMatch[2]);
       if (!SAFE_ID_RE.test(id) || !mediaPath) return new Response("Invalid path", { status: 400 });
-      return handleMediaGet(request, bucket, id, mediaPath);
+      return handleMediaGet(request, kv, id, mediaPath);
     }
 
     return new Response("Not found", { status: 404 });

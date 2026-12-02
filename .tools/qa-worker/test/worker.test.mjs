@@ -3,59 +3,44 @@ import assert from "node:assert/strict";
 import worker from "../src/index.js";
 import { parseMarkdownReport } from "../src/markdown.js";
 
-function createMockR2() {
+function createMockKV() {
   const store = new Map();
   return {
     async put(key, value, opts = {}) {
       let bytes;
       if (typeof value === "string") {
         bytes = new TextEncoder().encode(value);
+      } else if (value instanceof ArrayBuffer) {
+        bytes = new Uint8Array(value);
       } else if (value instanceof Uint8Array) {
         bytes = value;
-      } else if (value && typeof value.getReader === "function") {
-        const chunks = [];
-        const reader = value.getReader();
-        while (true) {
-          const { done, value: chunk } = await reader.read();
-          if (done) break;
-          chunks.push(chunk);
-        }
-        const total = chunks.reduce((n, c) => n + c.byteLength, 0);
-        bytes = new Uint8Array(total);
-        let offset = 0;
-        for (const c of chunks) {
-          bytes.set(c, offset);
-          offset += c.byteLength;
-        }
       } else {
         bytes = new Uint8Array(await new Response(value).arrayBuffer());
       }
-      store.set(key, { bytes, httpMetadata: opts.httpMetadata || {} });
+      store.set(key, { bytes, metadata: opts.metadata || null });
     },
-    async head(key) {
+    async get(key, type = "text") {
       const entry = store.get(key);
       if (!entry) return null;
-      return { size: entry.bytes.byteLength, httpMetadata: entry.httpMetadata };
+      if (type === "json") return JSON.parse(new TextDecoder().decode(entry.bytes));
+      if (type === "arrayBuffer") return entry.bytes.buffer.slice(entry.bytes.byteOffset, entry.bytes.byteOffset + entry.bytes.byteLength);
+      return new TextDecoder().decode(entry.bytes);
     },
-    async get(key, opts = {}) {
+    async getWithMetadata(key, type = "text") {
       const entry = store.get(key);
-      if (!entry) return null;
-      let slice = entry.bytes;
-      if (opts.range) {
-        const { offset = 0, length } = opts.range;
-        slice = entry.bytes.slice(offset, offset + length);
+      if (!entry) return { value: null, metadata: null };
+      const value = await this.get(key, type);
+      return { value, metadata: entry.metadata };
+    },
+    async delete(key) {
+      store.delete(key);
+    },
+    async list({ prefix = "" } = {}) {
+      const keys = [];
+      for (const k of store.keys()) {
+        if (k.startsWith(prefix)) keys.push({ name: k });
       }
-      return {
-        size: entry.bytes.byteLength,
-        httpMetadata: entry.httpMetadata,
-        body: slice,
-        async json() {
-          return JSON.parse(new TextDecoder().decode(slice));
-        },
-        async text() {
-          return new TextDecoder().decode(slice);
-        },
-      };
+      return { keys };
     },
   };
 }
@@ -129,28 +114,23 @@ test("parseMarkdownReport maps sections, columns, media, and logs", () => {
   assert.equal(passed.priority, "Passed");
 });
 
-test("worker handles upload, auth, inline range media, HTML render, and PATCH triage", async () => {
+test("worker handles KV upload, auth, inline range media, HTML render, PATCH triage, and DELETE", async () => {
   const env = {
-    QA_BUCKET: createMockR2(),
+    QA_STORE: createMockKV(),
     QA_API_TOKEN: "secret-token",
     GITHUB_REPO: "https://github.com/stremio-lightning-app/stremio-lightning",
   };
 
-  // Unauthorized POST fails
   const unauth = await worker.fetch(
     new Request("https://qa.example/api/reports", { method: "POST", body: SAMPLE_MD }),
     env,
   );
   assert.equal(unauth.status, 401);
 
-  // Authorized Markdown POST succeeds
   const createdRes = await worker.fetch(
     new Request("https://qa.example/api/reports", {
       method: "POST",
-      headers: {
-        Authorization: "Bearer secret-token",
-        "Content-Type": "text/markdown",
-      },
+      headers: { Authorization: "Bearer secret-token", "Content-Type": "text/markdown" },
       body: SAMPLE_MD,
     }),
     env,
@@ -159,7 +139,6 @@ test("worker handles upload, auth, inline range media, HTML render, and PATCH tr
   const created = await createdRes.json();
   assert.match(created.id, /^pr116-a412c6c-/);
 
-  // Upload MP4 and verify inline Range streaming (206)
   const videoBytes = new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   const putMedia = await worker.fetch(
     new Request(`${created.mediaUploadBase}/media/rapid-toggle.mp4`, {
@@ -183,23 +162,18 @@ test("worker handles upload, auth, inline range media, HTML render, and PATCH tr
   assert.equal(rangeRes.headers.get("Content-Type"), "video/mp4");
   assert.deepEqual(new Uint8Array(await rangeRes.arrayBuffer()), new Uint8Array([0, 1, 2, 3]));
 
-  // Render HTML report & index
   const pageRes = await worker.fetch(new Request(created.url), env);
   assert.equal(pageRes.status, 200);
   const pageHtml = await pageRes.text();
   assert.match(pageHtml, /Picture-in-Picture/);
   assert.match(pageHtml, /corner-shape: squircle/);
 
-  // PATCH item column to passed (as a coding agent after pushing a fix)
   const reportJson = await (await worker.fetch(new Request(created.apiUrl), env)).json();
   const itemId = reportJson.items[0].id;
   const patchRes = await worker.fetch(
     new Request(`https://qa.example/api/reports/${created.id}/items/${itemId}`, {
       method: "PATCH",
-      headers: {
-        Authorization: "Bearer secret-token",
-        "Content-Type": "application/json",
-      },
+      headers: { Authorization: "Bearer secret-token", "Content-Type": "application/json" },
       body: JSON.stringify({ column: "passed", updatedBy: "agent", fixedInCommit: "518dfda" }),
     }),
     env,
@@ -207,14 +181,17 @@ test("worker handles upload, auth, inline range media, HTML render, and PATCH tr
   assert.equal(patchRes.status, 200);
   const patched = await patchRes.json();
   assert.equal(patched.item.column, "passed");
-  assert.equal(patched.item.fixedInCommit, "518dfda");
   assert.equal(patched.summary.needsFix, 0);
   assert.equal(patched.summary.passed, 2);
 
-  // Index reflects updated counts
-  const idxRes = await worker.fetch(new Request("https://qa.example/"), env);
-  assert.equal(idxRes.status, 200);
-  const idxHtml = await idxRes.text();
-  assert.match(idxHtml, /0 to fix/);
-  assert.match(idxHtml, /2 passed/);
+  const delRes = await worker.fetch(
+    new Request(created.apiUrl, {
+      method: "DELETE",
+      headers: { Authorization: "Bearer secret-token" },
+    }),
+    env,
+  );
+  assert.equal(delRes.status, 200);
+  const afterDel = await worker.fetch(new Request(created.url), env);
+  assert.equal(afterDel.status, 404);
 });

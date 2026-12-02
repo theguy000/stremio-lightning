@@ -1,18 +1,14 @@
 # Stremio Lightning QA Report Worker
 
-Cloudflare Worker + R2 viewer for QA test reports. Renders uploaded Markdown reports as a live light/dark board (Board and Table views, drag-and-drop columns, inline video and screenshot streaming, and pre-filled GitHub issue links).
+Cloudflare Worker + Workers KV viewer for QA test reports. Renders uploaded Markdown reports as a live light/dark board (Board and Table views, drag-and-drop columns, inline video and screenshot streaming, and pre-filled GitHub issue links).
 
 ## Deploy on Cloudflare
 
-1. Create the R2 bucket:
-   ```sh
-   npx wrangler r2 bucket create stremio-lightning-qa
-   ```
-2. Set the API token secret (used by QA/coding agents and browser drag-and-drop):
+1. Set the API token secret (used by QA/coding agents and browser drag-and-drop):
    ```sh
    npx wrangler secret put QA_API_TOKEN
    ```
-3. Deploy from `.tools/qa-worker`:
+2. Deploy from `.tools/qa-worker`:
    ```sh
    npx wrangler deploy
    ```
@@ -29,7 +25,7 @@ Cloudflare Worker + R2 viewer for QA test reports. Renders uploaded Markdown rep
    ```
    Response includes `id`, `url` (`/r/<id>`), and `mediaUploadBase`.
 
-2. Upload each referenced video or screenshot:
+2. Upload each referenced video or screenshot (up to 24 MB per file):
    ```sh
    curl -X PUT https://<worker-host>/api/reports/<id>/media/media/rapid-toggle.mp4 \
      -H "Authorization: Bearer $QA_API_TOKEN" \
@@ -47,6 +43,13 @@ Cloudflare Worker + R2 viewer for QA test reports. Renders uploaded Markdown rep
     -H "Content-Type: application/json" \
     -d '{"column":"passed","updatedBy":"agent","fixedInCommit":"518dfda"}'
   ```
+
+## Delete an old QA run and its media
+
+```sh
+curl -X DELETE https://<worker-host>/api/reports/<id> \
+  -H "Authorization: Bearer $QA_API_TOKEN"
+```
 
 ## Local test
 
