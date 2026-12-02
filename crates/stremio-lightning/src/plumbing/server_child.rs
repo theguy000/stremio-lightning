@@ -12,6 +12,10 @@ use super::logs::{Level, Logs, Source};
 use super::rotating_log::{RotatingLogWriter, LINE_LIMIT_BYTES};
 use super::sanitize::{sanitize_text, truncate_utf8};
 
+#[cfg(windows)]
+#[path = "server_child_win.rs"]
+mod win;
+
 const SERVER_LOG_LIMIT_BYTES: u64 = 1024 * 1024;
 const STDERR_WINDOW: Duration = Duration::from_secs(60);
 const STDERR_MAX_PER_WINDOW: usize = 20;
@@ -19,6 +23,8 @@ const STDERR_DEDUPE_WINDOW: Duration = Duration::from_secs(10);
 
 pub(crate) struct ManagedChild {
     child: Child,
+    #[cfg(windows)]
+    _job: win::JobObject,
     stdout_reader: Option<JoinHandle<()>>,
     stderr_reader: Option<JoinHandle<()>>,
 }
@@ -31,6 +37,9 @@ impl ManagedChild {
         logs: Arc<Logs>,
     ) -> Result<Self, String> {
         command.stdout(Stdio::piped()).stderr(Stdio::piped());
+        #[cfg(windows)]
+        let (mut child, job) = win::spawn_in_job(command)?;
+        #[cfg(not(windows))]
         let mut child = command
             .spawn()
             .map_err(|error| format!("Failed to spawn streaming server: {error}"))?;
@@ -45,6 +54,8 @@ impl ManagedChild {
         let forwarder = Arc::new(StderrForwarder::new(logs));
         Ok(Self {
             child,
+            #[cfg(windows)]
+            _job: job,
             stdout_reader: Some(spawn_reader(
                 stdout,
                 RotatingLogWriter::new(stdout_log, SERVER_LOG_LIMIT_BYTES),
@@ -241,3 +252,7 @@ fn flush_line(
         f.forward(sanitized);
     }
 }
+
+#[cfg(test)]
+#[path = "server_child_tests.rs"]
+mod tests;
