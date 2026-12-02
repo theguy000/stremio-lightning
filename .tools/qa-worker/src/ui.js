@@ -228,25 +228,36 @@ const THEME_INIT_SCRIPT = `
 `;
 
 export function renderIndexPage(reports) {
-  const rows = (reports || []).map((r) => `
-    <tr onclick="location.href='/r/${encodeURIComponent(r.id)}'">
-      <td><code>${r.pr ? "#" + escapeHtml(r.pr) : escapeHtml(r.id)}</code></td>
-      <td style="font-weight:550">${escapeHtml(r.feature)}</td>
-      <td><code>${escapeHtml(r.commit || "")}</code></td>
-      <td style="color:var(--text-2)">${escapeHtml(r.os || "")}</td>
-      <td style="color:var(--text-2)">${escapeHtml(r.date || "")}</td>
-      <td>${r.needsFix > 0 ? `<span class="sev-text sev-blocker">${r.needsFix} to fix</span>` : `<span style="color:var(--text-2)">0 to fix</span>`}</td>
-      <td style="color:var(--text-2)">${r.passed} passed</td>
-    </tr>
-  `).join("");
-
   return `<!doctype html>
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Stremio Lightning QA Reports</title>
-<style>${BASE_CSS}</style>
+<style>${BASE_CSS}
+  .idx-controls {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 16px;
+  }
+  .search-input {
+    width: min(320px, 100%);
+    padding: 7px 12px;
+    border-radius: var(--r-sm); corner-shape: squircle;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+    outline: none;
+  }
+  .search-input::placeholder { color: var(--text-3); }
+  .search-input:focus { border-color: var(--accent); }
+  .del-btn {
+    width: 28px; height: 28px; border-radius: 8px; corner-shape: squircle;
+    border: 1px solid transparent; background: transparent; color: var(--text-3);
+    display: inline-grid; place-items: center; cursor: pointer;
+  }
+  .del-btn:hover { color: var(--danger); border-color: var(--border); background: var(--surface-subtle); }
+</style>
 <script>${THEME_INIT_SCRIPT}</script>
 </head>
 <body>
@@ -259,28 +270,94 @@ export function renderIndexPage(reports) {
   </div>
 </header>
 <main class="table-wrap">
-  ${reports && reports.length ? `
-    <div class="table-card">
-      <table>
-        <thead>
-          <tr>
-            <th style="width:90px">PR</th>
-            <th>Feature</th>
-            <th style="width:100px">Commit</th>
-            <th>Environment</th>
-            <th style="width:110px">Date</th>
-            <th style="width:95px">Open</th>
-            <th style="width:95px">Passed</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
+  <div class="idx-controls">
+    <input class="search-input" id="search" type="search" placeholder="Search PR, feature, commit, or OS">
+    <div class="seg" role="tablist" aria-label="Filter runs">
+      <button id="f-all" class="active" role="tab">All</button>
+      <button id="f-open" role="tab">Open</button>
     </div>
-  ` : `<div class="empty-state">No QA reports uploaded yet. POST a Markdown report to <code>/api/reports</code> to create the first board.</div>`}
+  </div>
+  <div id="runs-root"></div>
 </main>
 <script>
+  let RUNS = ${safeJsonForScript(reports || [])};
+  const state = { filter: "all", query: "" };
   const SUN = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
   const MOON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+  const TRASH = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
+
+  function esc(s) {
+    return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+
+  async function deleteRun(id, label) {
+    if (!confirm("Delete QA report " + label + " and its uploaded media?")) return;
+    const sendDel = (token) => {
+      const headers = {};
+      if (token) headers["Authorization"] = "Bearer " + token;
+      return fetch("/api/reports/" + encodeURIComponent(id), { method: "DELETE", headers });
+    };
+    let token = localStorage.getItem("qa_api_token") || "";
+    let res = await sendDel(token);
+    if (res.status === 401) {
+      const entered = prompt("Enter QA API token to delete this report:");
+      if (entered) {
+        localStorage.setItem("qa_api_token", entered.trim());
+        res = await sendDel(entered.trim());
+      }
+    }
+    if (!res.ok) {
+      alert("Could not delete report (status " + res.status + ").");
+      return;
+    }
+    RUNS = RUNS.filter(r => r.id !== id);
+    renderRuns();
+  }
+
+  function renderRuns() {
+    document.getElementById("f-all").classList.toggle("active", state.filter === "all");
+    document.getElementById("f-open").classList.toggle("active", state.filter === "open");
+    const q = state.query.trim().toLowerCase();
+    const filtered = RUNS.filter(r => {
+      if (state.filter === "open" && !(r.needsFix > 0)) return false;
+      if (!q) return true;
+      const hay = ("#" + (r.pr || "") + " " + (r.feature || "") + " " + (r.commit || "") + " " + (r.os || "") + " " + (r.id || "")).toLowerCase();
+      return hay.includes(q);
+    });
+    const root = document.getElementById("runs-root");
+    if (!filtered.length) {
+      root.innerHTML = '<div class="empty-state">' + (RUNS.length ? 'No matching QA reports.' : 'No QA reports uploaded yet.') + '</div>';
+      return;
+    }
+    root.innerHTML = '<div class="table-card"><table><thead><tr>' +
+      '<th style="width:90px">PR</th><th>Feature</th><th style="width:100px">Commit</th>' +
+      '<th>Environment</th><th style="width:110px">Date</th><th style="width:95px">Open</th>' +
+      '<th style="width:95px">Passed</th><th style="width:48px"></th>' +
+    '</tr></thead><tbody>' + filtered.map(r => {
+      const prLabel = r.pr ? "#" + r.pr : r.id;
+      return '<tr data-href="/r/' + encodeURIComponent(r.id) + '">' +
+        '<td><code>' + esc(prLabel) + '</code></td>' +
+        '<td style="font-weight:550">' + esc(r.feature) + '</td>' +
+        '<td><code>' + esc(r.commit || "") + '</code></td>' +
+        '<td style="color:var(--text-2)">' + esc(r.os || "") + '</td>' +
+        '<td style="color:var(--text-2)">' + esc(r.date || "") + '</td>' +
+        '<td>' + (r.needsFix > 0 ? '<span class="sev-text sev-blocker">' + r.needsFix + ' to fix</span>' : '<span style="color:var(--text-2)">0 to fix</span>') + '</td>' +
+        '<td style="color:var(--text-2)">' + r.passed + ' passed</td>' +
+        '<td style="text-align:right"><button class="del-btn" data-del="' + esc(r.id) + '" data-lbl="' + esc(prLabel + " " + r.feature) + '" title="Delete report" aria-label="Delete report">' + TRASH + '</button></td>' +
+      '</tr>';
+    }).join("") + '</tbody></table></div>';
+
+    root.querySelectorAll("tr[data-href]").forEach(tr => {
+      tr.onclick = () => { location.href = tr.dataset.href; };
+    });
+    root.querySelectorAll("button[data-del]").forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        deleteRun(btn.dataset.del, btn.dataset.lbl);
+      };
+    });
+  }
+
   function syncIcon() {
     const t = document.documentElement.getAttribute("data-theme");
     document.getElementById("theme-toggle").innerHTML = t === "dark" ? SUN : MOON;
@@ -291,7 +368,11 @@ export function renderIndexPage(reports) {
     localStorage.setItem("qa_theme", next);
     syncIcon();
   };
+  document.getElementById("f-all").onclick = () => { state.filter = "all"; renderRuns(); };
+  document.getElementById("f-open").onclick = () => { state.filter = "open"; renderRuns(); };
+  document.getElementById("search").oninput = (e) => { state.query = e.target.value; renderRuns(); };
   syncIcon();
+  renderRuns();
 </script>
 </body>
 </html>`;
