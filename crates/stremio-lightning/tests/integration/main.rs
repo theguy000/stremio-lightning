@@ -21,3 +21,5 @@ mod screen_data_tests;
 mod search_discover_tests;
 mod startup_pin_lock_tests;
 mod ui_shape_tests;
+#[cfg(windows)]
+mod windows_exe_metadata_tests;
