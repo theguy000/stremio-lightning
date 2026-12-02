@@ -29,6 +29,18 @@ pub(crate) fn should_quit_on_close(quit_on_close: bool, tray_available: bool) ->
     quit_on_close || !tray_available
 }
 
+pub(crate) fn always_on_top() -> bool {
+    ACTIVE_TRAY.with(|slot| {
+        slot.borrow()
+            .as_ref()
+            .is_some_and(|st| st.borrow().always_on_top)
+    })
+}
+
+pub(crate) fn clear_for_restart() {
+    ACTIVE_TRAY.with(|slot| *slot.borrow_mut() = None);
+}
+
 pub(crate) fn install(window: &MainWindow, app: Arc<App>, video: VideoPlayer) {
     let tray_ready = Arc::new(AtomicBool::new(false));
 
@@ -119,7 +131,7 @@ fn handle_command(window: &MainWindow, state: &RefCell<TrayState>, cmd: TrayComm
             }
         }
         TrayCommand::ToggleAlwaysOnTop => {
-            if window.window().is_fullscreen() {
+            if window.window().is_fullscreen() || window.global::<crate::PlayerUi>().get_pip() {
                 let st = state.borrow();
                 if let Some(h) = st.handle.as_ref() {
                     h.set_always_on_top(st.always_on_top);

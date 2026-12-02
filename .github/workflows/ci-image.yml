@@ -1,0 +1,38 @@
+name: Linux CI Image
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/docker/ci-linux.Dockerfile
+      - .github/workflows/ci-image.yml
+  schedule:
+    # Refresh weekly for security updates and current Rust stable.
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    name: Build & push Linux CI image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and push GHCR image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          REPO_LOWER=$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')
+          HASH=$(sha256sum .github/docker/ci-linux.Dockerfile | cut -c1-12)
+          IMAGE="ghcr.io/${REPO_LOWER}/ci-linux"
+
+          echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          docker build -f .github/docker/ci-linux.Dockerfile -t "${IMAGE}:${HASH}" -t "${IMAGE}:latest" .github/docker
+          docker push "${IMAGE}:${HASH}"
+          docker push "${IMAGE}:latest"

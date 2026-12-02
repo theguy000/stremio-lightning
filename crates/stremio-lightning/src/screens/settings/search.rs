@@ -47,6 +47,7 @@ device|mpvConfig|Custom mpv config|This device › Playback and app|mpv conf fil
 device|quit|Quit on close|This device › Playback and app|tray window
 device|esc|Escape key exit full screen|This device › Playback and app|esc keyboard fullscreen
 device|discord|Show watching activity on Discord|This device › Playback and app|discord rpc rich presence activity status
+device|pipX11|Prefer X11 for Always-on-Top PiP|This device › Playback and app|picture in picture pip wayland x11 xwayland always on top
 streaming||Streaming|This device|server network
 streaming|urls|Streaming server|This device › Streaming|url address reload
 streaming|remoteUrl|Remote URL|This device › Streaming|https link copy
@@ -101,6 +102,9 @@ pub fn search_with_profiles(
         })
         .filter(|&(page, row, label, crumb, kw)| {
             let _ = page;
+            if !cfg!(target_os = "linux") && row == "pipX11" {
+                return false;
+            }
             if !logged_in && matches!(row, "password" | "export" | "deletion" | "https") {
                 return false;
             }

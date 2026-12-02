@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/xtask",
+    "crates/stremio-ui",
     "crates/stremio-lightning",
 ]
 resolver = "2"

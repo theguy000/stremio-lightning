@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 pub use plumbing::env::AppEnv;
 
-slint::include_modules!();
+pub use stremio_ui::*;
 
 pub mod app;
 pub mod plumbing;
@@ -62,8 +62,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             None
         }
     };
+    shell::pip_linux::configure_linux_backend(&data_dir);
     plumbing::macos_open::install();
-
     let booted = boot(data_dir)?;
     let shell_id = booted.shell_id;
     let weak = booted.window.as_weak();

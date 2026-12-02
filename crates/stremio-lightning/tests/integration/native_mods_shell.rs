@@ -17,7 +17,7 @@ use stremio_lightning::screens::settings::LocalExtras;
 use stremio_lightning::themes;
 use stremio_lightning::{MainWindow, ModsUi, Section};
 
-mod support;
+use crate::support;
 
 use support::ui_driver::{self, Outcome};
 

@@ -14,6 +14,7 @@ use winit::keyboard::ModifiersState;
 use winit::window::{Icon, Window};
 
 use crate::app::App;
+use crate::shell::pip::PipController;
 use crate::{MainWindow, Section};
 
 /// Embedded 128x128 RGBA application icon shared with Linux packaging and top bar.
@@ -93,6 +94,7 @@ impl Target {
 pub(crate) fn install(
     window: &MainWindow,
     app: Arc<App>,
+    pip: PipController,
     focused_flag: Arc<AtomicBool>,
     on_focus_change: impl Fn(bool, bool) + 'static,
     on_minimize: impl Fn() + 'static,
@@ -139,6 +141,7 @@ pub(crate) fn install(
                     focused_flag.store(*focused, Ordering::Relaxed);
                     if !*focused {
                         modifiers.set(ModifiersState::empty());
+                        pip.end_drag();
                     }
                     on_focus_change(*focused, was_focused.get());
                     was_focused.set(*focused);
@@ -178,10 +181,24 @@ pub(crate) fn install(
                             .unwrap_or(false);
                     if minimized {
                         on_minimize();
+                    } else {
+                        pip.on_window_resized(*size, f64::from(slint_window.scale_factor()));
                     }
                     EventResult::Propagate
                 }
+                WindowEvent::Moved(position) => {
+                    pip.on_window_moved(*position);
+                    EventResult::Propagate
+                }
+                WindowEvent::MouseInput {
+                    state: ElementState::Released,
+                    ..
+                } => {
+                    pip.end_drag();
+                    EventResult::Propagate
+                }
                 WindowEvent::CursorMoved { position, .. } => {
+                    pip.update_drag(slint_window);
                     let scale = f64::from(slint_window.scale_factor());
                     cursor.set(LogicalPosition::new(
                         (position.x / scale) as f32,
@@ -270,28 +287,5 @@ fn decode() -> Result<(Vec<u8>, u32, u32), String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_logo_decodes_and_is_drawn() {
-        let (pixels, width, height) = decode().expect("the embedded logo is a valid PNG");
-        assert_eq!((width, height), (128, 128));
-        let drawn = pixels
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .filter(|pixel| pixel[3] > 0)
-            .count();
-        assert!(
-            drawn > (128 * 128 / 3),
-            "only {drawn} of 16384 pixels are drawn: assets/icons/128x128.png is not the logo"
-        );
-    }
-
-    #[test]
-    fn winit_accepts_the_logo() {
-        let icon = icon();
-        assert!(icon.is_ok(), "winit rejected the logo: {:?}", icon.err());
-    }
-}
+#[path = "winit_host_tests.rs"]
+mod tests;

@@ -29,11 +29,13 @@ export {
 }
 
 export component MainWindow inherits Window {
-    title: "Stremio Lightning";
+    title: PlayerUi.pip ? "Stremio Lightning [PiP]" : "Stremio Lightning";
+    no-frame: PlayerUi.pip;
     default-font-family: Theme.font-family;
     default-font-weight: 480;
-    min-width: 1000px;
-    min-height: 650px;
+    min-width: PlayerUi.pip ? 320px : 1000px;
+    min-height: PlayerUi.pip ? 180px : 650px;
+    resize-border-width: PlayerUi.pip ? 6px : 0px;
     preferred-width: 1328px;
     preferred-height: 717px;
     // The player draws mpv's frames under this window's items, so while playing the

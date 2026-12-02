@@ -19,6 +19,7 @@ pub mod local_settings;
 pub mod logs;
 pub mod macos_open;
 pub(crate) mod oauth;
+pub mod pip_settings;
 pub mod player;
 pub mod profile_avatars;
 pub mod profile_store;

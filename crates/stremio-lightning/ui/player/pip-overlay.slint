@@ -1,0 +1,152 @@
+// Minimal hover-only bottom overlay shown inside Picture-in-Picture mode.
+import { Theme } from "../theme.slint";
+import { PlayerSlider } from "slider.slint";
+import { PlayerText, SkipMark } from "types.slint";
+
+component PipIconButton inherits Rectangle {
+    in property <image> glyph;
+    in property <string> label;
+    callback clicked();
+
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    background: touch.has-hover ? #ffffff26 : transparent;
+
+    Image {
+        width: 18px;
+        height: 18px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: root.glyph;
+        colorize: Theme.text;
+        opacity: touch.has-hover ? 1.0 : 0.9;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        accessible-role: button;
+        accessible-label: root.label;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component PlayerPipOverlay inherits Rectangle {
+    in property <bool> loaded;
+    in property <bool> paused;
+    in property <bool> can-seek;
+    in property <float> shown-time;
+    in property <float> duration;
+    in property <float> buffered;
+    in property <float> volume;
+    in property <bool> muted;
+    in property <image> volume-glyph;
+    in property <[SkipMark]> skip-marks;
+
+    callback play-pause();
+    callback toggle-muted();
+    callback set-volume(float);
+    callback seek-preview(float);
+    callback seek-commit(float);
+    callback exit-pip();
+    callback activity();
+
+    background: transparent;
+
+    // Bottom bar only: thin seek bar + compact transport controls + single Exit PiP button.
+    bottom := Rectangle {
+        x: 0;
+        y: root.height - self.height;
+        width: root.width;
+        height: 62px;
+        background: @linear-gradient(0deg, #000000b3 0%, transparent 100%);
+
+        TouchArea {
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.move || event.kind == PointerEventKind.down) {
+                    root.activity();
+                }
+                EventResult.accept
+            }
+        }
+
+        PlayerSlider {
+            x: 10px;
+            y: 4px;
+            width: parent.width - 20px;
+            height: 18px;
+            rem-size: 10px;
+            value: root.shown-time;
+            minimum: 0;
+            maximum: Math.max(root.duration, 1);
+            buffered: root.buffered;
+            enabled: root.can-seek;
+            accent: true;
+            tooltip: true;
+            track-size: 3px;
+            thumb-size: 10px;
+            marks: root.skip-marks;
+            slid(v) => { root.activity(); root.seek-preview(v); }
+            done(v) => { root.activity(); root.seek-commit(v); }
+        }
+
+        row := Rectangle {
+            x: 8px;
+            y: 24px;
+            width: parent.width - 16px;
+            height: 34px;
+
+            PipIconButton {
+                x: 0;
+                y: 1px;
+                glyph: root.paused || !root.loaded ? @image-url("../icons/play.svg") : @image-url("../icons/pause.svg");
+                label: root.paused ? "Play" : "Pause";
+                clicked => { root.activity(); root.play-pause(); }
+            }
+
+            PipIconButton {
+                x: 34px;
+                y: 1px;
+                glyph: root.volume-glyph;
+                label: root.muted ? "Unmute" : "Mute";
+                clicked => { root.activity(); root.toggle-muted(); }
+            }
+
+            if root.width >= 370px: PlayerSlider {
+                x: 68px;
+                y: 5px;
+                width: Math.min(82px, Math.max(46px, row.width - 180px));
+                height: 24px;
+                rem-size: 10px;
+                value: root.muted ? 0 : root.volume;
+                minimum: 0;
+                maximum: 200;
+                track-size: 3px;
+                thumb-size: 9px;
+                slid(v) => { root.activity(); root.set-volume(v); }
+                done(v) => { root.activity(); root.set-volume(v); }
+            }
+
+            if root.width >= 430px: Text {
+                x: row.width - 132px;
+                y: 0;
+                width: 94px;
+                height: 34px;
+                text: PlayerText.clock(root.shown-time) + " / " + PlayerText.clock(root.duration);
+                font-size: 11px;
+                color: Theme.text;
+                opacity: 0.85;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+
+            PipIconButton {
+                x: row.width - self.width;
+                y: 1px;
+                glyph: @image-url("../icons/maximize.svg");
+                label: "Exit Picture-in-Picture";
+                clicked => { root.exit-pip(); }
+            }
+        }
+    }
+}

@@ -38,6 +38,7 @@ export global PlayerUi {
     in-out property <string> subtitle-language;
     in-out property <[PlayerTrack]> subtitle-variants;
     in-out property <bool> fullscreen;
+    in-out property <bool> pip: false;
     in-out property <[PlayerOption]> options;
     in-out property <[PlayerEpisode]> episodes;
     in-out property <[SelectOption]> seasons;
@@ -63,6 +64,9 @@ export global PlayerUi {
 
     callback back();
     callback toggle-fullscreen();
+    callback toggle-pip();
+    callback exit-pip();
+    callback start-pip-drag();
     callback play-pause();
     callback play-next();
     callback skip();

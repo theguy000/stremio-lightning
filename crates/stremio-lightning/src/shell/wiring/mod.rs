@@ -11,6 +11,7 @@ mod discord;
 mod logs_about;
 mod mods;
 mod player;
+mod player_pip;
 mod player_skip;
 mod player_skip_panel;
 mod player_tracks;
@@ -107,6 +108,8 @@ pub(crate) struct Wiring {
     pub(crate) mods_disarm: Arc<Timer>,
     pub(crate) discord: Arc<crate::plumbing::discord::DiscordService>,
     pub(crate) gamepad: Arc<crate::plumbing::gamepad::GamepadService>,
+    pub(crate) pip: crate::shell::pip::PipController,
+    pub(crate) startup_prefer_x11_for_pip: bool,
 }
 
 impl Wiring {
@@ -117,7 +120,9 @@ impl Wiring {
         server: Arc<Supervisor>,
         handle: tokio::runtime::Handle,
         gamepad: Arc<crate::plumbing::gamepad::GamepadService>,
+        pip: crate::shell::pip::PipController,
     ) -> Self {
+        let startup_prefer_x11_for_pip = app.local_extras().pip.prefer_x11_for_pip;
         Self {
             window,
             app,
@@ -140,6 +145,8 @@ impl Wiring {
             mods_disarm: Default::default(),
             discord: Arc::new(crate::plumbing::discord::DiscordService::spawn()),
             gamepad,
+            pip,
+            startup_prefer_x11_for_pip,
         }
     }
 
@@ -227,6 +234,9 @@ fn wire_player(window: &MainWindow, wiring: &Wiring) {
         let Some(window) = w.window.upgrade() else {
             return;
         };
+        if w.pip.is_active() {
+            w.pip.exit(&window, &w.app);
+        }
         let wanted = !window.window().is_fullscreen();
         window.window().set_fullscreen(wanted);
         window
@@ -237,6 +247,7 @@ fn wire_player(window: &MainWindow, wiring: &Wiring) {
 
 pub(crate) fn wire(window: &MainWindow, wiring: Wiring) {
     wire_player(window, &wiring);
+    player_pip::wire(window, &wiring);
     details::wire(window, &wiring);
     share::wire(window, &wiring);
     browse::wire(window, &wiring);

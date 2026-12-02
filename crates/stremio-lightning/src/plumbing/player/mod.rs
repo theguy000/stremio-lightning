@@ -129,6 +129,36 @@ pub(crate) fn describe(error: libmpv2::Error) -> String {
     }
 }
 
+/// Reconciles `next` when `wait_event` swallowed an `EndFile` error or mpv went idle/EOF while loaded.
+pub(crate) fn reconcile_idle_or_error(
+    previous: &Status,
+    next: &mut Status,
+    idle_active: bool,
+    eof_reached: bool,
+    raw_error: Option<i32>,
+) {
+    if next.ended || !next.error.is_empty() {
+        next.loaded = false;
+        return;
+    }
+    if next.loaded && (idle_active || eof_reached) {
+        next.loaded = false;
+        let near_end = previous
+            .duration
+            .is_some_and(|d| d > 0.0 && previous.time.is_some_and(|t| t >= (d - 2.5).max(0.0)));
+        match raw_error {
+            Some(code) if !eof_reached && !near_end => {
+                next.error = describe(libmpv2::Error::Raw(code));
+            }
+            _ => next.ended = true,
+        }
+    } else if !next.loaded && idle_active {
+        if let Some(code) = raw_error {
+            next.error = describe(libmpv2::Error::Raw(code));
+        }
+    }
+}
+
 /// Records once that video playback is unavailable on stderr and in `Logs`.
 pub(crate) fn player_unavailable(logs: &Logs, error: &str) {
     let text = format!("video playback is unavailable: {error}");
@@ -190,5 +220,55 @@ mod tests {
         assert_eq!(merged.subtitles_position, 95.0);
         assert_eq!(merged.time, Some(12.5));
         assert_ne!(events, merged);
+    }
+
+    #[test]
+    fn idle_while_loaded_marks_ended_even_with_eof_raw_error() {
+        let previous = Status {
+            loaded: true,
+            time: Some(119.4),
+            duration: Some(120.0),
+            ..Status::default()
+        };
+        let mut next = Status {
+            loaded: true,
+            ..Status::default()
+        };
+        reconcile_idle_or_error(&previous, &mut next, true, false, Some(-12));
+        assert!(!next.loaded);
+        assert!(next.ended);
+        assert!(next.error.is_empty());
+    }
+
+    #[test]
+    fn idle_mid_stream_with_raw_error_reports_stream_error() {
+        let previous = Status {
+            loaded: true,
+            time: Some(14.0),
+            duration: Some(120.0),
+            ..Status::default()
+        };
+        let mut next = Status {
+            loaded: true,
+            ..Status::default()
+        };
+        reconcile_idle_or_error(&previous, &mut next, true, false, Some(-4));
+        assert!(!next.loaded);
+        assert!(!next.ended);
+        assert_eq!(next.error, "this stream is not playable");
+    }
+
+    #[test]
+    fn idle_before_load_without_error_stays_waiting_and_with_error_fails() {
+        let previous = Status::default();
+        let mut waiting = Status::default();
+        reconcile_idle_or_error(&previous, &mut waiting, true, false, None);
+        assert!(!waiting.ended);
+        assert!(waiting.error.is_empty());
+
+        let mut failed = Status::default();
+        reconcile_idle_or_error(&previous, &mut failed, true, false, Some(-12));
+        assert!(!failed.ended);
+        assert_eq!(failed.error, "the stream could not be opened");
     }
 }

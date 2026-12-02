@@ -6,6 +6,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
+pub use super::pip_settings::PipSettings;
 pub use super::profile_store::{
     AccountProfiles, LocalProfile, LocalProfileAvatar, ProfilesSettings, DEFAULT_AVATAR_SVG_ID,
     MAX_PROFILES, MAX_PROFILE_NAME_LEN,
@@ -93,6 +94,8 @@ pub struct LocalExtras {
     pub content: ContentSettings,
     #[serde(default)]
     pub profiles: ProfilesSettings,
+    #[serde(default)]
+    pub pip: PipSettings,
 }
 
 fn yes() -> bool {
@@ -112,6 +115,7 @@ impl Default for LocalExtras {
             spotlight: SpotlightConfig::default(),
             content: ContentSettings::default(),
             profiles: ProfilesSettings::default(),
+            pip: PipSettings::default(),
         }
     }
 }

@@ -107,6 +107,8 @@ export struct SettingsViewData {
     mpv-config: SelectInputData,
     mpv-config-path: string,
     discord-rpc-enabled: bool,
+    show-linux-x11-pip: bool,
+    prefer-x11-for-pip: bool,
     spotlight-enabled: bool,
     spotlight-show-rows: bool,
     spotlight-is-default: bool,
@@ -159,8 +161,11 @@ export global SettingsUi {
     in-out property <[string]> draft-custom-include;
     in-out property <[string]> draft-custom-exclude;
     in-out property <bool> draft-has-tags: false;
+    in-out property <bool> pip-x11-restart-needed: false;
 
     callback log-out();
+    callback set-prefer-x11-for-pip(bool);
+    callback restart-app();
     callback open-external-link(string);
     callback select-option(string, int);
     callback toggle-option(string, bool);

@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use slint::{ComponentHandle, Model};
 use stremio_lightning::{MainWindow, ProfilesUi, Section, SettingsUi};
 
-mod support;
+use crate::support;
 
 use support::ui_driver;
 

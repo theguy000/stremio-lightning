@@ -81,6 +81,8 @@ pub struct Data {
     pub content: ContentSettingsView,
     pub profiles: ProfilesSettingsView,
     pub wrap_streams: bool,
+    pub show_linux_x11_pip: bool,
+    pub prefer_x11_for_pip: bool,
 }
 
 fn merged_settings_value(settings: &ProfileSettings, extras: &LocalExtras) -> Value {
@@ -226,6 +228,8 @@ fn data_from_profile(profile: &Profile, extras: &LocalExtras) -> Data {
         content: Default::default(),
         profiles,
         wrap_streams: extras.wrap_streams,
+        show_linux_x11_pip: cfg!(target_os = "linux"),
+        prefer_x11_for_pip: extras.pip.prefer_x11_for_pip,
     }
 }
 

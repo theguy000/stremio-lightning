@@ -61,8 +61,8 @@ impl Wiring {
         } else if self.app.player().playback_error() != status.error {
             self.app.player().set_playback_error(status.error.clone());
             ui.set_error(status.error.clone().into());
-            let logs_h = self.app.logs();
-            logs_h.record(
+            self.player_exit_pip();
+            self.app.logs().record(
                 logs::Source::App,
                 "Player",
                 logs::Level::Error,
@@ -116,6 +116,7 @@ impl Wiring {
     }
 
     pub(super) fn player_back(&self) {
+        self.player_exit_pip();
         *self.browsed_language.lock().unwrap() = String::new();
         self.video.stop();
         self.video.show(false);
@@ -198,13 +199,10 @@ impl Wiring {
             "copy-stream" => player::stream_link(&model.player),
             "copy-magnet" => player::magnet_link(&model.player),
             "download" => player::download_link(&model.player),
-            "download-subtitles" => self
-                .app
-                .player()
-                .view()
-                .subtitles
-                .first()
-                .map(|subtitle| subtitle.url.clone()),
+            "download-subtitles" => {
+                let view = self.app.player().view();
+                view.subtitles.first().map(|s| s.url.clone())
+            }
             _ => None,
         };
         drop(model);
@@ -215,11 +213,8 @@ impl Wiring {
             },
             _ => match target {
                 Some(url) => {
-                    let said = match clipboard::copy(&url) {
-                        Ok(()) => "Copied".to_owned(),
-                        Err(error) => error,
-                    };
-                    self.say(&said);
+                    let msg = clipboard::copy(&url).map_or_else(|e| e, |()| "Copied".to_owned());
+                    self.say(&msg);
                 }
                 None => self.say("Nothing to copy"),
             },
@@ -230,6 +225,7 @@ impl Wiring {
     pub(crate) fn sync_player_stream(&self) {
         let data = self.app.player().view();
         if !data.open {
+            self.player_exit_pip();
             self.video.show(false);
             self.clear_discord();
             *self.player_attempted.lock().unwrap() = None;
@@ -244,7 +240,12 @@ impl Wiring {
         }
         let upgraded = self.window.upgrade();
         self.clear_skip_if_needed(upgraded.as_ref());
-        let Some(url) = data.url.clone() else { return };
+        let Some(url) = data.url.clone() else {
+            if !data.error.is_empty() {
+                self.player_exit_pip();
+            }
+            return;
+        };
         match self.video.play(&url, data.resume_at) {
             Ok(()) => {
                 *self.player_loaded.lock().unwrap() = data.key.clone();
@@ -286,6 +287,7 @@ impl Wiring {
             }
             Err(message) => {
                 *self.player_attempted.lock().unwrap() = Some(data.key.clone());
+                self.player_exit_pip();
                 let _ = self.window.upgrade_in_event_loop(move |window| {
                     window
                         .global::<PlayerUi>()

@@ -5346,8 +5346,8 @@ dependencies = [
  "serde_json",
  "sha1",
  "slint",
- "slint-build",
  "stremio-core",
+ "stremio-ui",
  "tokio",
  "tray-icon",
  "url",
@@ -5370,6 +5370,14 @@ dependencies = [
  "array-init",
  "serde",
  "smallvec",
+]
+
+[[package]]
+name = "stremio-ui"
+version = "0.2.0"
+dependencies = [
+ "slint",
+ "slint-build",
 ]
 
 [[package]]

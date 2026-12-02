@@ -8,7 +8,10 @@ export component PlayerKeyHandler inherits Rectangle {
     in property <float> speed;
     in property <float> seek-step: 10;
     in property <float> seek-short-step: 3;
+    in property <bool> loaded: false;
     in property <bool> fullscreen: false;
+    in property <bool> pip: false;
+    in property <bool> pointer-pressed: false;
     in property <bool> esc-exit-fullscreen: true;
     in-out property <string> menu;
     in-out property <bool> drawer-open;
@@ -29,6 +32,8 @@ export component PlayerKeyHandler inherits Rectangle {
     callback cycle-scale();
     callback play-next();
     callback toggle-fullscreen();
+    callback toggle-pip();
+    callback exit-pip();
     callback set-speed(float);
     callback step-subtitles-size(float);
     callback step-subtitles-offset(float);
@@ -75,14 +80,14 @@ export component PlayerKeyHandler inherits Rectangle {
         }
     }
 
+    changed pointer-pressed => { if (!self.pointer-pressed && root.pointer-down) { root.pointer-hold-up(); } }
+
     pointer-hold-timer := Timer {
-        interval: 250ms;
-        running: false;
+        interval: 400ms; running: false;
         triggered => {
             self.running = false;
-            if (root.pointer-down && root.live) {
-                root.pointer-holding = true;
-                root.activate-speed-hold();
+            if (root.pointer-down && root.pointer-pressed && root.live) {
+                root.pointer-holding = true; root.activate-speed-hold();
             }
         }
     }
@@ -101,6 +106,11 @@ export component PlayerKeyHandler inherits Rectangle {
                 pointer-hold-timer.running = true;
             }
         }
+    }
+
+    public function cancel-pointer-hold() {
+        pointer-hold-timer.running = false;
+        root.pointer-down = false;
     }
 
     public function pointer-hold-up() -> bool {
@@ -195,82 +205,74 @@ export component PlayerKeyHandler inherits Rectangle {
         }
         KeyBinding {
             keys: @keys("c");
-            activated => { if (root.live) { root.toggle-subtitles(); } }
+            activated => { if (!root.pip && root.live) { root.toggle-subtitles(); } }
         }
         KeyBinding {
             keys: @keys("v");
-            activated => { if (root.live) { root.cycle-scale(); } }
+            activated => { if (!root.pip && root.live) { root.cycle-scale(); } }
         }
         KeyBinding {
             keys: @keys("s");
-            activated => {
-                root.menu = root.menu == "subtitles" ? "" : "subtitles";
-                root.drawer-open = false;
-            }
+            activated => { if (!root.pip) { root.menu = root.menu == "subtitles" ? "" : "subtitles"; root.drawer-open = false; } }
         }
         KeyBinding {
             keys: @keys("a");
-            activated => {
-                root.menu = root.menu == "audio" ? "" : "audio";
-                root.drawer-open = false;
-            }
+            activated => { if (!root.pip) { root.menu = root.menu == "audio" ? "" : "audio"; root.drawer-open = false; } }
         }
         KeyBinding {
             keys: @keys("r");
-            activated => {
-                root.menu = root.menu == "speed" ? "" : "speed";
-                root.drawer-open = false;
-            }
+            activated => { if (!root.pip) { root.menu = root.menu == "speed" ? "" : "speed"; root.drawer-open = false; } }
         }
         KeyBinding {
             keys: @keys("i");
-            activated => {
-                if (root.has-episodes) {
-                    root.drawer-open = !root.drawer-open;
-                    root.menu = "";
-                }
-            }
+            activated => { if (!root.pip && root.has-episodes) { root.drawer-open = !root.drawer-open; root.menu = ""; } }
         }
         KeyBinding {
             keys: @keys(Shift + "n");
-            activated => { if (root.live) { root.play-next(); } }
+            activated => { if (!root.pip && root.live) { root.play-next(); } }
+        }
+        KeyBinding {
+            keys: @keys("p");
+            activated => { if (root.live && (root.pip || root.loaded)) { root.toggle-pip(); } }
         }
         KeyBinding {
             keys: @keys("f");
-            activated => { if (root.live) { root.toggle-fullscreen(); } }
+            activated => { if (!root.pip && root.live) { root.toggle-fullscreen(); } }
         }
         KeyBinding {
             keys: @keys(F11);
-            activated => { if (root.live) { root.toggle-fullscreen(); } }
+            activated => { if (!root.pip && root.live) { root.toggle-fullscreen(); } }
         }
         KeyBinding {
             keys: @keys("-");
-            activated => { if (root.live) { root.step-subtitles-size(-5); } }
+            activated => { if (!root.pip && root.live) { root.step-subtitles-size(-5); } }
         }
         KeyBinding {
             keys: @keys("=");
-            activated => { if (root.live) { root.step-subtitles-size(5); } }
+            activated => { if (!root.pip && root.live) { root.step-subtitles-size(5); } }
         }
         KeyBinding {
             keys: @keys("g");
-            activated => { if (root.live) { root.step-subtitles-offset(-250); } }
+            activated => { if (!root.pip && root.live) { root.step-subtitles-offset(-250); } }
         }
         KeyBinding {
             keys: @keys("h");
-            activated => { if (root.live) { root.step-subtitles-offset(250); } }
+            activated => { if (!root.pip && root.live) { root.step-subtitles-offset(250); } }
         }
         KeyBinding {
             keys: @keys("]");
-            activated => { if (root.live) { root.set-speed(Math.min(root.speed + 0.25, 4)); } }
+            activated => { if (!root.pip && root.live) { root.set-speed(Math.min(root.speed + 0.25, 4)); } }
         }
         KeyBinding {
             keys: @keys("[");
-            activated => { if (root.live) { root.set-speed(Math.max(root.speed - 0.25, 0.1)); } }
+            activated => { if (!root.pip && root.live) { root.set-speed(Math.max(root.speed - 0.25, 0.1)); } }
         }
         KeyBinding {
             keys: @keys(Escape);
             activated => {
-                if (root.menu != "" || root.drawer-open || root.next-open) {
+                if (root.pip) {
+                    root.exit-pip();
+                } else if (root.menu != "" || root.drawer-open || root.next-open) {
                     root.close-menus();
                 } else if (root.fullscreen && root.esc-exit-fullscreen) {
                     root.toggle-fullscreen();
