@@ -121,6 +121,11 @@ test("worker handles KV upload, auth, inline range media, HTML render, PATCH tri
     GITHUB_REPO: "https://github.com/stremio-lightning-app/stremio-lightning",
   };
 
+  const favRes = await worker.fetch(new Request("https://qa.example/favicon.png"), env);
+  assert.equal(favRes.status, 200);
+  assert.equal(favRes.headers.get("Content-Type"), "image/png");
+  assert.ok((await favRes.arrayBuffer()).byteLength > 1000);
+
   const unauth = await worker.fetch(
     new Request("https://qa.example/api/reports", { method: "POST", body: SAMPLE_MD }),
     env,

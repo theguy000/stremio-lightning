@@ -1,5 +1,6 @@
 import { parseMarkdownReport } from "./markdown.js";
 import { renderIndexPage, renderReportPage } from "./ui.js";
+import { faviconResponse } from "./favicon.js";
 
 const VALID_COLUMNS = new Set(["needs-fix", "fix-later", "passed"]);
 const SAFE_ID_RE = /^[a-z0-9][a-z0-9_-]{0,79}$/i;
@@ -155,6 +156,10 @@ export default {
 
     if (!kv) {
       return json({ error: "QA_STORE KV binding is not configured" }, 500);
+    }
+
+    if (method === "GET" && (pathname === "/favicon.png" || pathname === "/favicon.ico")) {
+      return faviconResponse();
     }
 
     if (method === "GET" && pathname === "/") {

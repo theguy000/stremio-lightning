@@ -234,6 +234,7 @@ export function renderIndexPage(reports) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Stremio Lightning QA Reports</title>
+<link rel="icon" type="image/png" href="/favicon.png">
 <style>${BASE_CSS}
   .idx-controls {
     display: flex; align-items: center; justify-content: space-between;
@@ -386,6 +387,7 @@ export function renderReportPage(report, githubRepo) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(titlePrefix + report.feature)} QA Report</title>
+<link rel="icon" type="image/png" href="/favicon.png">
 <style>${BASE_CSS}</style>
 <script>${THEME_INIT_SCRIPT}</script>
 </head>
