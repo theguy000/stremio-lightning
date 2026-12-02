@@ -1,0 +1,10 @@
+name = "stremio-lightning-qa"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+GITHUB_REPO = "https://github.com/stremio-lightning-app/stremio-lightning"
+
+[[r2_buckets]]
+binding = "QA_BUCKET"
+bucket_name = "stremio-lightning-qa"
