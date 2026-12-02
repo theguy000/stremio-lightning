@@ -181,20 +181,22 @@ fn set_dark_title_bar_hwnd(hwnd: windows::Win32::Foundation::HWND) -> windows::c
         }
     }
 
+    let caption = STREMIO_CAPTION_COLOR;
+    let text = WHITE_TEXT_COLOR;
     let color_size = u32::try_from(std::mem::size_of::<COLORREF>()).unwrap_or(4);
     // Custom caption colors require Windows 11 (22000+); ignore unsupported-attribute errors on Windows 10.
-    // SAFETY: Stack-allocated `COLORREF` values remain valid for the duration of each call.
+    // SAFETY: Stack-allocated `COLORREF` locals remain valid for the duration of each call.
     unsafe {
         let _ = DwmSetWindowAttribute(
             hwnd,
             DWMWA_CAPTION_COLOR,
-            (&raw const STREMIO_CAPTION_COLOR).cast::<c_void>(),
+            (&raw const caption).cast::<c_void>(),
             color_size,
         );
         let _ = DwmSetWindowAttribute(
             hwnd,
             DWMWA_TEXT_COLOR,
-            (&raw const WHITE_TEXT_COLOR).cast::<c_void>(),
+            (&raw const text).cast::<c_void>(),
             color_size,
         );
     }
