@@ -63,8 +63,7 @@ objc2-foundation = { version = "0.3", features = [
     "NSURL",
 ] }
 
-# The executable's own icon, from `stremio-lightning.rc`. Only the icon is embedded: the manifest
-# is left to the linker, so the process keeps the DPI awareness winit sets up.
+# Executable icon, VERSIONINFO metadata, and application manifest compiled from `stremio-lightning.rc`.
 [target.'cfg(windows)'.build-dependencies]
 embed-resource = "3.0.9"
 
