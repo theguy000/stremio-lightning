@@ -119,6 +119,7 @@ pub(crate) fn install(
     let weak: Weak<MainWindow> = window.as_weak();
     let cursor = Rc::new(Cell::new(LogicalPosition::new(0.0, 0.0)));
     let icon_installed = Rc::new(Cell::new(false));
+    let frame_state = super::windows_frame::FrameState::default();
     let was_focused = Rc::new(Cell::new(true));
     let modifiers = Rc::new(Cell::new(ModifiersState::empty()));
 
@@ -135,6 +136,7 @@ pub(crate) fn install(
             {
                 icon_installed.set(true);
             }
+            frame_state.handle_event(slint_window, event);
 
             match event {
                 WindowEvent::Focused(focused) => {

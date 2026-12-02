@@ -62,7 +62,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             None
         }
     };
+    shell::windows_frame::init_app_user_model_id();
     shell::pip_linux::configure_linux_backend(&data_dir);
+    shell::windows_frame::configure_windows_backend();
     plumbing::macos_open::install();
     let booted = boot(data_dir)?;
     let shell_id = booted.shell_id;

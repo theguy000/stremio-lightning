@@ -62,6 +62,7 @@ pub(crate) fn apply_exit_bounds(window: &crate::MainWindow, restore: &PipRestore
 
     let _ = slint_win.with_winit_window(|w: &Window| {
         w.set_decorations(true);
+        crate::shell::windows_frame::apply_dark_title_bar(w);
         w.set_min_inner_size(Some(LogicalSize::new(NORMAL_MIN_WIDTH, NORMAL_MIN_HEIGHT)));
         if !restore.was_fullscreen && !restore.was_maximized {
             if !crate::shell::pip_linux::is_wayland_window(w) {
