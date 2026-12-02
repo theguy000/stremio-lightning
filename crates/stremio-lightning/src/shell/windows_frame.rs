@@ -151,3 +151,64 @@ fn set_dark_title_bar_hwnd(
     // SAFETY: Same live `BOOL` buffer passed to pre-20H1 legacy attribute 19.
     unsafe { DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_LEGACY, ptr, size) }
 }
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use windows::core::w;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::GetCurrentProcessExplicitAppUserModelID;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WS_OVERLAPPEDWINDOW,
+    };
+
+    const DWM_E_COMPOSITIONDISABLED: i32 = 0x8026_3001_u32 as i32;
+
+    #[test]
+    fn sets_process_app_user_model_id() {
+        init_app_user_model_id();
+        // SAFETY: `GetCurrentProcessExplicitAppUserModelID` allocates a UTF-16 string freed below.
+        let pwstr = unsafe { GetCurrentProcessExplicitAppUserModelID() }
+            .expect("process AppUserModelID should be readable");
+        // SAFETY: `pwstr` is a valid null-terminated UTF-16 string returned by Shell32.
+        let actual = unsafe { pwstr.to_string() }.expect("valid UTF-16 AppUserModelID");
+        // SAFETY: `pwstr` was allocated by `CoTaskMemAlloc` per Shell32 API contract.
+        unsafe { CoTaskMemFree(Some(pwstr.0.cast())) };
+        assert_eq!(actual, APP_ID);
+    }
+
+    #[test]
+    fn dark_title_bar_handles_invalid_and_real_hwnd() {
+        assert!(set_dark_title_bar_hwnd(HWND::default(), true).is_err());
+
+        // SAFETY: `"STATIC"` is a built-in window class; omitting `WS_VISIBLE` keeps it hidden.
+        let hwnd = unsafe {
+            CreateWindowExW(
+                WINDOW_EX_STYLE::default(),
+                w!("STATIC"),
+                w!("dark-frame-test"),
+                WS_OVERLAPPEDWINDOW,
+                0,
+                0,
+                120,
+                80,
+                None,
+                None,
+                None,
+                None,
+            )
+        }
+        .expect("CreateWindowExW should create a hidden test HWND");
+        let result = set_dark_title_bar_hwnd(hwnd, true);
+        // SAFETY: `hwnd` was created above and is destroyed before returning.
+        let _ = unsafe { DestroyWindow(hwnd) };
+        if let Err(err) = result {
+            assert_eq!(
+                err.code().0,
+                DWM_E_COMPOSITIONDISABLED,
+                "unexpected DwmSetWindowAttribute error: {err}"
+            );
+        }
+    }
+}
