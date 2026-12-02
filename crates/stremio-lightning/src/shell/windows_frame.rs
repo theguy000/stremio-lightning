@@ -1,4 +1,4 @@
-//! Windows taskbar identity (`AppUserModelID`) and immersive dark window frame.
+//! Windows taskbar identity (`AppUserModelID`) and Stremio dark window frame.
 
 #[cfg(windows)]
 use std::cell::Cell;
@@ -10,10 +10,41 @@ use winit::window::Window;
 pub(crate) const APP_ID: &str = "io.github.stremio_lightning_app.stremio-lightning";
 
 #[cfg(windows)]
+const fn colorref(red: u8, green: u8, blue: u8) -> windows::Win32::Foundation::COLORREF {
+    windows::Win32::Foundation::COLORREF(
+        (red as u32) | ((green as u32) << 8) | ((blue as u32) << 16),
+    )
+}
+
+// Matches Stremio Desktop (`stremio-shell-ng`) Windows title bar styling (`#15122b` / `#ffffff`).
+#[cfg(windows)]
+const STREMIO_CAPTION_COLOR: windows::Win32::Foundation::COLORREF = colorref(0x15, 0x12, 0x2b);
+#[cfg(windows)]
+const WHITE_TEXT_COLOR: windows::Win32::Foundation::COLORREF = colorref(0xff, 0xff, 0xff);
+
+#[cfg(windows)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct FrameFlags {
+    maximized: bool,
+    decorated: bool,
+    fullscreen: bool,
+}
+
+#[cfg(windows)]
+impl FrameFlags {
+    fn of(window: &Window) -> Self {
+        Self {
+            maximized: window.is_maximized(),
+            decorated: window.is_decorated(),
+            fullscreen: window.fullscreen().is_some(),
+        }
+    }
+}
+
+#[cfg(windows)]
 #[derive(Default)]
 pub(crate) struct FrameState {
-    initialized: Cell<bool>,
-    last: Cell<Option<(bool, bool)>>,
+    flags: Cell<Option<FrameFlags>>,
 }
 
 #[cfg(not(windows))]
@@ -22,19 +53,17 @@ pub(crate) struct FrameState;
 
 impl FrameState {
     #[cfg(windows)]
+    fn sync(&self, window: &Window) {
+        apply_dark_title_bar(window);
+        self.flags.set(Some(FrameFlags::of(window)));
+    }
+
+    #[cfg(windows)]
     pub(crate) fn handle_event(&self, slint_window: &slint::Window, event: &WindowEvent) {
         use i_slint_backend_winit::WinitWindowAccessor;
 
-        if !self.initialized.get()
-            && slint_window
-                .with_winit_window(|window: &Window| {
-                    apply_dark_title_bar(window);
-                    self.last
-                        .set(Some((window.is_maximized(), window.is_decorated())));
-                })
-                .is_some()
-        {
-            self.initialized.set(true);
+        if self.flags.get().is_none() {
+            let _ = slint_window.with_winit_window(|window: &Window| self.sync(window));
         }
 
         match event {
@@ -43,19 +72,14 @@ impl FrameState {
                     if window.is_minimized().unwrap_or(false) {
                         return;
                     }
-                    let state = (window.is_maximized(), window.is_decorated());
-                    if self.last.get() != Some(state) {
-                        self.last.set(Some(state));
-                        apply_dark_title_bar(window);
+                    let next = FrameFlags::of(window);
+                    if self.flags.get() != Some(next) {
+                        self.sync(window);
                     }
                 });
             }
             WindowEvent::ThemeChanged(_) => {
-                let _ = slint_window.with_winit_window(|window: &Window| {
-                    self.last
-                        .set(Some((window.is_maximized(), window.is_decorated())));
-                    apply_dark_title_bar(window);
-                });
+                let _ = slint_window.with_winit_window(|window: &Window| self.sync(window));
             }
             _ => {}
         }
@@ -117,7 +141,7 @@ pub(crate) fn apply_dark_title_bar(window: &Window) {
     if let Ok(handle) = window.window_handle() {
         if let RawWindowHandle::Win32(win32) = handle.as_raw() {
             let hwnd = HWND(win32.hwnd.get() as *mut core::ffi::c_void);
-            let _ = set_dark_title_bar_hwnd(hwnd, true);
+            let _ = set_dark_title_bar_hwnd(hwnd);
         }
     }
 }
@@ -126,30 +150,55 @@ pub(crate) fn apply_dark_title_bar(window: &Window) {
 pub(crate) fn apply_dark_title_bar(_window: &Window) {}
 
 #[cfg(windows)]
-fn set_dark_title_bar_hwnd(
-    hwnd: windows::Win32::Foundation::HWND,
-    dark: bool,
-) -> windows::core::Result<()> {
+fn set_dark_title_bar_hwnd(hwnd: windows::Win32::Foundation::HWND) -> windows::core::Result<()> {
     use core::ffi::c_void;
     use windows::core::BOOL;
+    use windows::Win32::Foundation::COLORREF;
     use windows::Win32::Graphics::Dwm::{
-        DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWINDOWATTRIBUTE,
+        DwmSetWindowAttribute, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR,
+        DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWINDOWATTRIBUTE,
     };
 
     // Windows 10 builds before 20H1 (18985) used attribute 19 before 20 became documented.
     const DWMWA_USE_IMMERSIVE_DARK_MODE_LEGACY: DWMWINDOWATTRIBUTE = DWMWINDOWATTRIBUTE(19);
 
-    let value = BOOL::from(dark);
-    let size = u32::try_from(std::mem::size_of::<BOOL>()).unwrap_or(4);
-    let ptr = (&raw const value).cast::<c_void>();
+    let dark = BOOL::from(true);
+    let bool_size = u32::try_from(std::mem::size_of::<BOOL>()).unwrap_or(4);
+    let dark_ptr = (&raw const dark).cast::<c_void>();
 
-    // SAFETY: `hwnd` is the window handle and `ptr` points to a stack-allocated `BOOL`.
-    let primary = unsafe { DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ptr, size) };
-    if primary.is_ok() {
-        return Ok(());
+    // SAFETY: `hwnd` is the window handle and `dark_ptr` points to a stack-allocated `BOOL`.
+    let primary =
+        unsafe { DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, dark_ptr, bool_size) };
+    if primary.is_err() {
+        // SAFETY: Same live `BOOL` buffer passed to pre-20H1 legacy attribute 19.
+        unsafe {
+            DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_USE_IMMERSIVE_DARK_MODE_LEGACY,
+                dark_ptr,
+                bool_size,
+            )?;
+        }
     }
-    // SAFETY: Same live `BOOL` buffer passed to pre-20H1 legacy attribute 19.
-    unsafe { DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_LEGACY, ptr, size) }
+
+    let color_size = u32::try_from(std::mem::size_of::<COLORREF>()).unwrap_or(4);
+    // Custom caption colors require Windows 11 (22000+); ignore unsupported-attribute errors on Windows 10.
+    // SAFETY: Stack-allocated `COLORREF` values remain valid for the duration of each call.
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_CAPTION_COLOR,
+            (&raw const STREMIO_CAPTION_COLOR).cast::<c_void>(),
+            color_size,
+        );
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_TEXT_COLOR,
+            (&raw const WHITE_TEXT_COLOR).cast::<c_void>(),
+            color_size,
+        );
+    }
+    Ok(())
 }
 
 #[cfg(all(test, windows))]
@@ -179,8 +228,14 @@ mod tests {
     }
 
     #[test]
+    fn stremio_caption_colors_use_windows_colorref_order() {
+        assert_eq!(STREMIO_CAPTION_COLOR.0, 0x002B_1215);
+        assert_eq!(WHITE_TEXT_COLOR.0, 0x00FF_FFFF);
+    }
+
+    #[test]
     fn dark_title_bar_handles_invalid_and_real_hwnd() {
-        assert!(set_dark_title_bar_hwnd(HWND::default(), true).is_err());
+        assert!(set_dark_title_bar_hwnd(HWND::default()).is_err());
 
         // SAFETY: `"STATIC"` is a built-in window class; omitting `WS_VISIBLE` keeps it hidden.
         let hwnd = unsafe {
@@ -200,7 +255,7 @@ mod tests {
             )
         }
         .expect("CreateWindowExW should create a hidden test HWND");
-        let result = set_dark_title_bar_hwnd(hwnd, true);
+        let result = set_dark_title_bar_hwnd(hwnd);
         // SAFETY: `hwnd` was created above and is destroyed before returning.
         let _ = unsafe { DestroyWindow(hwnd) };
         if let Err(err) = result {

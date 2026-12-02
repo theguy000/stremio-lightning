@@ -65,7 +65,6 @@ objc2-foundation = { version = "0.3", features = [
     "NSURL",
 ] }
 
-# Executable icon, VERSIONINFO metadata, and application manifest compiled from `stremio-lightning.rc`.
 [target.'cfg(windows)'.build-dependencies]
 embed-resource = "3.0.9"
 
