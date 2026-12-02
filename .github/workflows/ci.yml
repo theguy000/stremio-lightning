@@ -206,10 +206,10 @@ jobs:
       - name: Test
         run: cargo nextest run --workspace --profile ci
 
-  macos-check:
-    name: macOS (clippy)
+  macos:
+    name: macOS
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
@@ -231,48 +231,6 @@ jobs:
         with:
           components: clippy
 
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          cache-workspace-crates: true
-          cache-on-failure: true
-
-      - name: Cache Homebrew downloads
-        uses: actions/cache@v4
-        with:
-          path: ~/Library/Caches/Homebrew
-          key: ${{ runner.os }}-homebrew-mpv-v1
-          restore-keys: ${{ runner.os }}-homebrew-
-
-      - name: Install libmpv
-        run: brew install mpv
-
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets
-
-  macos-test:
-    name: macOS (test)
-    runs-on: macos-latest
-    timeout-minutes: 20
-    env:
-      HOMEBREW_NO_AUTO_UPDATE: "1"
-      HOMEBREW_NO_INSTALL_CLEANUP: "1"
-      HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Pin Slint UI timestamps for cache reuse
-        run: |
-          STAMP=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d%H%M.%S -- crates/stremio-ui crates/stremio-lightning/ui)
-          if [ -n "$STAMP" ]; then
-            find crates/stremio-ui crates/stremio-lightning/ui -exec env TZ=UTC touch -t "$STAMP" {} +
-          fi
-
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
-
       - name: Install cargo-nextest
         uses: taiki-e/install-action@nextest
 
@@ -291,6 +249,9 @@ jobs:
 
       - name: Install libmpv
         run: brew install mpv
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets
 
       - name: Test
         run: cargo nextest run --workspace --profile ci
